@@ -240,11 +240,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {
             enableWorker: false,
             enableStashBuffer: true,
-            stashInitialSize: 128,
+            stashInitialSize: 64,
             lazyLoad: false,
             autoCleanupSourceBuffer: true,
-            autoCleanupMaxBackwardDuration: 20,
-            autoCleanupMinBackwardDuration: 10,
+            autoCleanupMaxBackwardDuration: 25,
+            autoCleanupMinBackwardDuration: 12,
             liveBufferLatencyChasing: false,
           }
         );
@@ -262,15 +262,24 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         }
       } else if (activeEngine === 'hls' && Hls.isSupported()) {
         const hls = new Hls({
-          enableWorker: false,
+          enableWorker: true,
+          progressive: true,
           lowLatencyMode: false,
+          startFragPrefetch: true,
+          liveSyncDurationCount: 5,
+          liveMaxLatencyDurationCount: 10,
+          maxBufferLength: 60,
+          maxMaxBufferLength: 120,
           backBufferLength: 30,
-          maxBufferLength: 30,
-          manifestLoadingTimeOut: 20_000,
-          levelLoadingTimeOut: 20_000,
+          maxBufferHole: 1.0,
+          highBufferWatchdogPeriod: 3,
+          nudgeMaxRetry: 10,
+          manifestLoadingTimeOut: 12_000,
+          levelLoadingTimeOut: 12_000,
           fragLoadingTimeOut: 25_000,
-          manifestLoadingMaxRetry: 2,
-          fragLoadingMaxRetry: 3,
+          manifestLoadingMaxRetry: 1,
+          fragLoadingMaxRetry: 4,
+          fragLoadingRetryDelay: 500,
         });
         hlsRef.current = hls;
         hls.loadSource(playUrl);
@@ -291,7 +300,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
         hls.on(Hls.Events.ERROR, (_evt, data) => {
           if (cancelled || !data.fatal) return;
-          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryCount < 2) {
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryCount < 3) {
             mediaRecoveryCount += 1;
             hls.recoverMediaError();
             return;
@@ -315,11 +324,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       advanceOrFail(msg);
     }
 
+    let waitingTimer: number | null = null;
+    const clearWaitingTimer = () => {
+      if (waitingTimer !== null) {
+        window.clearTimeout(waitingTimer);
+        waitingTimer = null;
+      }
+    };
     const onReady = () => {
+      clearWaitingTimer();
       if (!cancelled) setLoading(false);
     };
     const onWaiting = () => {
-      if (!cancelled) setLoading(true);
+      clearWaitingTimer();
+      waitingTimer = window.setTimeout(() => {
+        if (!cancelled) setLoading(true);
+      }, 450);
     };
     const onError = () => {
       if (activeEngine === 'native') {
@@ -329,13 +349,16 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
     video.addEventListener('playing', onReady);
     video.addEventListener('canplay', onReady);
+    video.addEventListener('timeupdate', onReady);
     video.addEventListener('waiting', onWaiting);
     video.addEventListener('error', onError);
 
     return () => {
       cancelled = true;
+      clearWaitingTimer();
       video.removeEventListener('playing', onReady);
       video.removeEventListener('canplay', onReady);
+      video.removeEventListener('timeupdate', onReady);
       video.removeEventListener('waiting', onWaiting);
       video.removeEventListener('error', onError);
       cleanup();

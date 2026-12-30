@@ -261,6 +261,9 @@ async function handleStreamProxy(req, res) {
         contentType.includes('x-mpegurl'));
 
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Accel-Buffering', 'no');
+    req.socket?.setNoDelay?.(true);
+    res.socket?.setNoDelay?.(true);
 
     if (req.method === 'HEAD') {
       res.status(resp.status);
@@ -298,7 +301,7 @@ async function handleStreamProxy(req, res) {
     }
 
     res.flushHeaders?.();
-    const nodeStream = Readable.fromWeb(resp.body);
+    const nodeStream = Readable.fromWeb(resp.body, { highWaterMark: 256 * 1024 });
     nodeStream.on('error', () => {
       if (!res.writableEnded) res.end();
     });

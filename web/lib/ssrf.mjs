@@ -39,6 +39,9 @@ export function isPrivateOrReservedIp(ip) {
   return false;
 }
 
+const dnsSafetyCache = new Map();
+const DNS_CACHE_TTL_MS = 10 * 60 * 1000;
+
 export async function assertSafeExternalUrl(rawUrl) {
   let parsed;
   try {
@@ -63,14 +66,25 @@ export async function assertSafeExternalUrl(rawUrl) {
     return parsed;
   }
 
+  const cached = dnsSafetyCache.get(host);
+  if (cached && cached.expiresAt > Date.now()) {
+    if (cached.blocked) {
+      throw new Error('O domínio resolve para um endereço local bloqueado.');
+    }
+    return parsed;
+  }
+
   // Only reject if DNS explicitly resolves to loopback or cloud metadata;
   // do not block on transient DNS quirks or CDN/CGNAT IPs.
   try {
     const records = await dns.lookup(host, { all: true, verbatim: true });
-    for (const rec of records || []) {
-      if (isPrivateOrReservedIp(rec.address)) {
-        throw new Error('O domínio resolve para um endereço local bloqueado.');
-      }
+    const blocked = (records || []).some((rec) => isPrivateOrReservedIp(rec.address));
+    if (dnsSafetyCache.size > 2000) {
+      dnsSafetyCache.clear();
+    }
+    dnsSafetyCache.set(host, { blocked, expiresAt: Date.now() + DNS_CACHE_TTL_MS });
+    if (blocked) {
+      throw new Error('O domínio resolve para um endereço local bloqueado.');
     }
   } catch (err) {
     if (err instanceof Error && err.message.includes('bloquead')) {
