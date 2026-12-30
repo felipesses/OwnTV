@@ -25,6 +25,7 @@ import tv.own.owntv.core.settings.SettingsRepository
 
 /** Manage standalone EPG (XMLTV) sources: list, add (auto-sync), edit, re-sync, delete. */
 class EpgSourcesViewModel(
+    private val appContext: android.content.Context,
     private val store: EpgSourceStore,
     private val epgRepository: EpgRepository,
     private val sourceRepository: SourceRepository,
@@ -136,13 +137,17 @@ class EpgSourcesViewModel(
         return Triple(channels, programmes, catchup)
     }
 
-    /** Playlists whose own EPG can pre-fill the add form (Xtream xmltv.php / M3U url-tvg). */
+    /** Playlists whose own EPG can pre-fill the add form (Xtream xmltv.php / M3U url-tvg) + built-in Brasil EPG presets. */
     suspend fun playlistEpgOptions(): List<PlaylistEpg> {
+        val presets = tv.own.owntv.features.epg.BrasilEpgPresets.options(appContext)
         val pid = settings.activeProfileId.first()
-        if (pid < 0) return emptyList()
-        return sourceRepository.observeSources(pid).first()
-            // A comma-separated url-tvg names several feeds; offer each one on its own.
-            .flatMap { src -> epgRepository.guideUrls(src).map { PlaylistEpg(src.name, it) } }
-
+        val fromPlaylists = if (pid < 0) {
+            emptyList()
+        } else {
+            sourceRepository.observeSources(pid).first()
+                // A comma-separated url-tvg names several feeds; offer each one on its own.
+                .flatMap { src -> epgRepository.guideUrls(src).map { PlaylistEpg(src.name, it) } }
+        }
+        return presets + fromPlaylists
     }
 }

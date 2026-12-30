@@ -66,6 +66,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
      */
     override fun attachBaseContext(base: Context) {
         tv.own.owntv.core.goback.GoBack.beforeStart(base)
+        tv.own.owntv.features.epg.BrasilEpgPresets.ensureDefaultPtBrLocale(base)
         val tag = tv.own.owntv.core.i18n.LocaleStore.from(base).readBlocking()
         tv.own.owntv.core.i18n.AppLocale.applyGlobally(tag)
         super.attachBaseContext(tv.own.owntv.core.i18n.AppLocale.wrap(base, tag))
@@ -111,11 +112,8 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         tv.own.owntv.core.CoreBuildInfo.devTools = BuildConfig.DEV_TOOLS
         tv.own.owntv.core.CoreBuildInfo.debug = BuildConfig.DEBUG
         tv.own.owntv.core.CoreBuildInfo.diagnosticBuild = BuildConfig.DIAGNOSTIC_BUILD
-        // This app's own releases, which the in-app updater asks about. Core defaults to exactly
-        // this value, so the line changes nothing today — it is here so the television names its own
-        // repository instead of relying on core to guess it, the same as the phone app does. A
-        // default that happens to be right for one app is a trap for every other one.
-        tv.own.owntv.core.CoreBuildInfo.releaseRepo = "ahXN00/OwnTV"
+        // Point in-app OTA updates at our NexusTV fork repository.
+        tv.own.owntv.core.CoreBuildInfo.releaseRepo = "felipesses/OwnTV"
         // First thing after the context exists: a crash from here on leaves a trace on disk that the
         // user can export from Settings, instead of being lost with the process.
         tv.own.owntv.core.util.CrashRecorder.diagnostics = { tv.own.owntv.player.LiveDiagnosticsLog.snapshot() }
@@ -131,11 +129,22 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // the id rather than owning the assets (see SubtitleFontAssets).
         tv.own.owntv.player.SubtitleFontAssets.resourceOf = { it.subtitleFontResource }
         startKoin {
+            allowOverride(true)
             androidLogger(if (BuildConfig.DEBUG) Level.ERROR else Level.NONE)
             androidContext(this@OwnTVApp)
-            modules(coreModule, appModule, databaseModule, dataModule, playerModule)
+            modules(coreModule, databaseModule, dataModule, playerModule, appModule)
         }
         Perf.stamp("koin-started")
+        // Pre-seed the unified Brazilian EPG feed once on first launch so it is ready with 1 click.
+        appScope.launch {
+            runCatching {
+                tv.own.owntv.features.epg.BrasilEpgPresets.seedIfFirstRun(
+                    context = this@OwnTVApp,
+                    store = GlobalContext.get().get(),
+                    settings = GlobalContext.get().get(),
+                )
+            }
+        }
         // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
         // is next in the background, never while it is on screen.
         tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())

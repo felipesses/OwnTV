@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="app_name" translatable="false">NexusTV</string>
+    <string name="epg_preset_br_full" translatable="false">EPG Brasil Completo (5 dias · GZIP)</string>
+    <string name="epg_preset_br_ufc" translatable="false">EPG Brasil — UFC Fight Pass</string>
+    <string name="epg_preset_br_mirror" translatable="false">EPG Brasil (Espelho Direto XML)</string>
+    <string name="common_own_tv_user">Usuário do NexusTV</string>
+    <string name="content_exit_owntv">Sair do NexusTV?</string>
+    <string name="content_storage_folder_fallback">Sua pasta de downloads não está disponível agora, então os downloads estão sendo salvos na pasta do próprio NexusTV até ela voltar.</string>
+    <string name="content_storage_app_folder_used">Nesta versão do Android, o NexusTV só pode salvar na própria pasta neste dispositivo de armazenamento. Desinstalar o NexusTV apaga essa pasta e tudo o que há nela.</string>
+    <string name="content_storage_folder_not_writable">O NexusTV não consegue salvar arquivos nesta pasta. Escolha outra.</string>
+    <string name="content_epg_own_player">Reprodutor do NexusTV</string>
+    <string xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="update_ready">NexusTV v<xliff:g id="available">%1$s</xliff:g> está pronto (você tem a v<xliff:g id="current">%2$s</xliff:g>).</string>
+    <string xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="goback_body">O NexusTV volta à versão <xliff:g id="version">%1$s</xliff:g>. Suas playlists, favoritos, histórico e configurações são mantidos, incluindo o que você mudou desde a atualização. Quando o download terminar, o sistema pedirá que você instale essa versão.</string>
+    <string name="goback_not_saved">Não foi possível salvar seus dados, então o NexusTV não voltou à versão anterior. Nada foi alterado.</string>
+    <string name="goback_rescue_title">O NexusTV não inicia</string>
+    <string name="goback_rescue_body">O NexusTV fechou três vezes seguidas ao iniciar. Você pode voltar à versão anterior ou tentar novamente.</string>
+    <string name="recovery_title">NexusTV não conseguiu abrir seu banco de dados</string>
+    <string name="auto_start_notification_text">O NexusTV abre quando a TV desperta</string>
+    <string name="settings_recording_timers_inexact">Este dispositivo não permite que o NexusTV defina alarmes exatos, então uma gravação pode começar alguns minutos atrasada. As gravações começam mais cedo para compensar.</string>
+    <string name="recording_failed_drm">Este canal é protegido por DRM, então pode ser assistido, mas não gravado. A proteção vem do seu provedor, não do NexusTV.</string>
+    <string name="sports_alerts_when_closed">Alertas com o NexusTV fechado</string>
+    <string name="sports_alerts_footnote">Com o NexusTV fechado, os alertas costumam chegar em até um minuto. Se o celular ficar parado com a tela desligada por muito tempo, o Android pode segurá-los por até cerca de 15 minutos. O cartão de placar ao vivo não é segurado.</string>
+    <string name="sports_no_playlist_body">Placar, tabelas e alertas funcionam sem ela. Com uma lista, o NexusTV encontra todos os canais que exibem esta partida.</string>
+    <string name="sports_sport_buttons_description">Meus esportes: só o que você escolheu. Todos os esportes: todas as ligas que o NexusTV conhece, o que demora mais para carregar.</string>
+    <string name="player_trailer_blocked_title">Este trailer não pode ser reproduzido no NexusTV</string>
+    <string name="settings_proxy_description">Envie todo o tráfego e a reprodução do NexusTV por meio de um proxy HTTP.</string>
+    <string name="settings_metadata_worker_description">Sem acesso direto ao TMDB · usando o servidor do NexusTV</string>
+    <string name="settings_metadata_clear_advanced_message">Sua chave de API do TMDB e o endereço do seu servidor serão excluídos deste dispositivo. O NexusTV voltará a usar o serviço integrado.</string>
+    <string name="settings_metadata_fair_share">Não é possível acessar o TMDB diretamente nesta rede. Por isso, as solicitações passam pelo servidor do NexusTV. Como todos usam esse servidor, cada dispositivo tem um limite por minuto, hora e dia. Quando um limite é atingido, a consulta de detalhes do TMDB é pausada até a renovação da cota. As informações das listas de reprodução continuam disponíveis. As linhas “Populares”, “Mais bem avaliados” e “Novidades no cinema e na TV” da tela inicial voltarão a ser atualizadas assim que o acesso direto ao TMDB for restabelecido.</string>
+    <string name="settings_metadata_limit_reached">A consulta de detalhes do TMDB está pausada. Este dispositivo esgotou sua cota no servidor do NexusTV. As informações das listas de reprodução continuam disponíveis.</string>
+    <string name="settings_ffmpeg_audio_description">Ativado: o ExoPlayer também pode decodificar sons para os quais o dispositivo não tem decodificador, como DTS, TrueHD ou MP2. Os decodificadores do próprio dispositivo continuam tendo prioridade. Desativado: o ExoPlayer usa só os decodificadores do dispositivo. O mpv sempre decodifica com FFmpeg. Alterar isso reinicia o NexusTV.</string>
+    <string name="settings_ffmpeg_audio_restart_message">O decodificador de áudio muda quando o NexusTV reiniciar.</string>
+    <string name="settings_app_startup_description">O que o NexusTV abre ao iniciar</string>
+    <string name="settings_auto_start_boot_description">Abrir o NexusTV quando a TV for ligada</string>
+    <string name="settings_auto_start_wake_description">Abrir o NexusTV quando a TV sair do modo de espera</string>
+    <string name="settings_open_subtitles_access_priority">Deixe ambos em branco para usar o Worker compartilhado do NexusTV. Um URL de Worker próprio tem prioridade sobre uma chave de API direta. As sessões da conta continuam específicas de cada perfil.</string>
+    <string name="settings_restore_remote_description">Em qualquer aparelho com navegador na mesma Wi-Fi — celular, computador ou outra TV —, escaneie o QR (ou abra a URL), digite este PIN, escolha o seu arquivo de backup do NexusTV e envie. Depois você escolhe aqui o que restaurar.</string>
+    <string name="settings_catchup_player_internal">Reprodutor do NexusTV</string>
+    <string name="settings_sources_probe_warning">Muitos provedores nunca informam quantos canais você pode assistir ao mesmo tempo, então o NexusTV descobre abrindo alguns e vendo quais continuam. Tudo o que estiver em reprodução será interrompido, e isso pode levar até dois minutos.</string>
+    <string name="settings_sources_probe_unknown">O NexusTV não conseguiu descobrir quantos canais este provedor permite.</string>
+    <string name="settings_dns_toggle_description">Use DNS personalizado no NexusTV e no ExoPlayer. O mpv usa o DNS do sistema.</string>
+    <string name="settings_live_tune_timeout_description">Se um canal ao vivo não mostrar imagem até esse tempo, o NexusTV para de tentar e avisa você, em vez de deixar uma tela preta enquanto passa por todos os seus reprodutores. «Nunca» continua tentando, o que num canal que seu provedor removeu pode levar bem mais de um minuto. As esperas que o provedor pede não são contadas.</string>
+    <string name="settings_surround_forced_description">Surround — envia Dolby/DTS para um receptor 5.1/7.1 real. Se ele ficar sem som ou engasgar, o NexusTV ainda assim volta para o estéreo e avisa você.</string>
+    <string name="settings_language_help_translate">Ajude a traduzir o NexusTV para o seu idioma</string>
+    <string name="settings_language_contribution_description">Escaneie o código QR ou abra o link para escolher qualquer idioma disponível e contribuir em todos os seis componentes de tradução do NexusTV.</string>
+    <string name="settings_language_contribution_qr_description">Código QR da visão geral do projeto de tradução do NexusTV</string>
+    <string xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="settings_auto_frame_rate_warning_description">Este dispositivo roda Android <xliff:g id="android_version">%1$s</xliff:g>. Abaixo do Android 12, a TV não consegue informar ao NexusTV quais taxas de atualização ela pode alternar suavemente; portanto, alterar a taxa pode deixar a tela preta por um ou dois segundos — às vezes mais de uma vez durante um programa.\n\nRecomendamos deixar a Taxa de atualização automática desativada aqui. Se a sua TV alternar sem problemas, ative-a e veja: você pode desativá-la novamente a qualquer momento.</string>
+    <string xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="settings_auto_frame_rate_warning_description_mobile">Este dispositivo roda Android <xliff:g id="android_version">%1$s</xliff:g>. Abaixo do Android 12, o dispositivo não consegue informar ao NexusTV quais taxas de atualização ele pode alternar suavemente; portanto, alterar a taxa pode deixar a tela preta por um ou dois segundos — às vezes mais de uma vez durante um programa.\n\nRecomendamos deixar a Taxa de atualização automática desativada aqui. Se a sua tela alternar sem problemas, ative-a e veja: você pode desativá-la novamente a qualquer momento.</string>
+    <string name="local_sync_error_unreachable">Não foi possível alcançar este dispositivo. Nele, abra NexusTV → Mais → Sincronização local e ligue o Modo de sincronização. Os dois precisam estar no mesmo Wi-Fi.</string>
+    <string xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="local_auto_sync_accept_body"><xliff:g id="device">%1$s</xliff:g> quer se sincronizar sozinho com este dispositivo sempre que o NexusTV estiver aberto nos dois. Só entra o que você permitir neste dispositivo, e qualquer um dos dois pode desativá-la.</string>
+    <string name="local_auto_sync_listen_description">Ativado: dispositivos pareados podem sincronizar com este sempre que o NexusTV estiver aberto aqui. Desativado: só enquanto o modo de sincronização estiver ativado.</string>
+    <string name="settings_app_icon_summary">Cor do ícone e do logo do NexusTV</string>
+    <string name="settings_app_icon_sheet_mobile">Como o NexusTV aparece na sua tela inicial. O app reinicia uma vez.</string>
+    <string name="app_icon_restart_title">Reiniciar o NexusTV?</string>
+    <string name="app_icon_restart_message">Você escolheu um novo ícone e logo. Eles serão aplicados quando o NexusTV reiniciar.</string>
+    <string name="settings_help_theme">O NexusTV foi feito para o tema escuro. Sistema segue a configuração da própria TV, quando existe; Claro combina com um ambiente iluminado.</string>
+    <string name="settings_help_fonts">A fonte usada em todo o NexusTV e o tamanho do texto. Os pop-ups usam a mesma fonte.</string>
+    <string name="settings_help_app_icon">O ícone do NexusTV na tela inicial da TV. A tela inicial pode levar um momento para mostrar a mudança.</string>
+    <string name="settings_help_brand_accent">O logo do NexusTV no menu, em Sobre e na configuração mostra o triângulo de reprodução na sua cor de destaque. O ícone da tela inicial mantém as próprias cores.</string>
+    <string name="settings_help_startup">O que o NexusTV mostra ao iniciar: a Página inicial, o último canal assistido, seus favoritos ou um canal que você escolher.</string>
+    <string name="settings_help_check_updates">Procura agora no GitHub por um NexusTV mais novo e oferece a instalação. Suas playlists, favoritos e configurações continuam como estão.</string>
+    <string name="settings_help_update_startup">Procura uma nova versão sempre que o NexusTV inicia e avisa quando houver. Nada é instalado sem perguntar.</string>
+    <string name="settings_help_auto_start_boot">Abre o NexusTV sozinho quando a TV termina de iniciar, na tela escolhida em Inicialização do aplicativo. O Android só deixa um app abrir sozinho se ele puder se sobrepor a outros apps, então ativar esta opção abre a tela dessa permissão. Algumas TVs não a oferecem e, nelas, o início automático não funciona.</string>
+    <string name="settings_help_auto_start_wake">Abre o NexusTV sempre que a TV sai do modo de espera, mesmo se você a despertou para outro app. Se Inicialização do aplicativo abrir um canal, cada despertar inicia essa transmissão. Enquanto estiver ativado, o NexusTV mantém um pequeno serviço em segundo plano com uma notificação silenciosa. Como o início ao ligar, precisa da permissão para se sobrepor a outros apps.</string>
+    <string name="settings_help_pip">Pressione Início ou abra outro app enquanto um vídeo é reproduzido em tela cheia ou no minirreprodutor, e ele continua em uma janela pequena sobre o resto da TV. Abra o NexusTV de novo para voltar à tela cheia; feche a janela para parar a reprodução. A Multivisão fica no NexusTV.</string>
+    <plurals xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="settings_help_language">
+        <item quantity="one">O idioma de todos os menus e mensagens do NexusTV. <xliff:g id="count">%1$d</xliff:g> idioma; segue o idioma da TV até você escolher um.</item>
+        <item quantity="many">O idioma de todos os menus e mensagens do NexusTV. <xliff:g id="count">%1$d</xliff:g> idiomas; segue o idioma da TV até você escolher um.</item>
+        <item quantity="other">O idioma de todos os menus e mensagens do NexusTV. <xliff:g id="count">%1$d</xliff:g> idiomas; segue o idioma da TV até você escolher um.</item>
+    </plurals>
+    <string xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="settings_language_system_help">O NexusTV segue o idioma da TV (agora <xliff:g id="language">%1$s</xliff:g>). Escolha um abaixo para usá-lo só no NexusTV.</string>
+    <string xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" name="settings_language_pick_help">Usar <xliff:g id="language">%1$s</xliff:g> no NexusTV, qualquer que seja o idioma da TV.</string>
+    <string name="settings_help_bg_background">Stage mostra as cores suaves do NexusTV. Imagem mostra uma imagem sua atrás de cada tela. Liso é um fundo escuro e uniforme.</string>
+    <string name="setup_disclaimer">O NexusTV é apenas um reprodutor de mídia. Ele não inclui canais, listas de reprodução nem conteúdo. Você é responsável por adicionar suas próprias fontes Xtream, M3U, Stalker ou Jellyfin às quais tenha acesso legal.</string>
+    <string name="setup_set_up_owntv">Configurar o NexusTV</string>
+    <string name="setup_sync_device_description">Copie tudo do seu outro dispositivo NexusTV por Wi-Fi</string>
+    <string name="setup_byo_source_description">O NexusTV é um reprodutor — use sua própria fonte Xtream, M3U, Stalker ou Jellyfin.</string>
+    <string name="companion_pin_page_title">NexusTV — Digitar PIN</string>
+    <string name="companion_add_page_title">NexusTV — Adicionar fonte</string>
+    <string name="companion_saved_page_title">NexusTV — Enviado</string>
+    <string name="companion_edit_page_title">NexusTV — Editar fonte</string>
+    <string name="companion_backup_page_title">NexusTV — Restaurar cópia de segurança</string>
+    <string name="companion_backup_description">Escolha um arquivo de cópia de segurança do NexusTV (.own ou um .json antigo) e pressione Enviar. Ele será transferido para a TV — pegue o controle remoto e escolha o que deseja restaurar.</string>
+    <string name="companion_image_page_title">NexusTV — Imagem de fundo</string>
+    <string name="companion_download_page_title">NexusTV — Baixar cópia de segurança</string>
+    <string name="companion_download_description">Sua TV preparou um arquivo de cópia de segurança do NexusTV. Toque no botão para salvá-lo neste dispositivo (nexustv-backup.own). Guarde-o em um local seguro — você poderá usá-lo para fazer uma restauração mais tarde.</string>
+    <string name="local_sync_browser_title">Sincronização local do NexusTV</string>
+    <string name="local_sync_browser_body">Este endereço é para o app NexusTV no seu outro dispositivo. Abra a Sincronização local lá e escolha este dispositivo na lista.</string>
+    <string name="setup_welcome_title">Boas-vindas ao NexusTV</string>
+    <string name="setup_line_app_icon">Como o NexusTV aparece na tela inicial da TV</string>
+    <string name="setup_line_app_icon_mobile">Como o NexusTV aparece na sua tela inicial</string>
+</resources>

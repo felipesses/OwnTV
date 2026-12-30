@@ -56,6 +56,16 @@ import tv.own.owntv.features.subtitles.SubtitleSearchViewModel
  * reordering is safe and a missing binding fails immediately, naming the type.
  */
 val appModule = module {
+    single {
+        val baseClient: okhttp3.OkHttpClient = get()
+        tv.own.owntv.core.update.UpdateManager(
+            get(),
+            baseClient.newBuilder()
+                .addInterceptor(tv.own.owntv.features.update.PlatformReleaseInterceptor(isMobile = false))
+                .build(),
+            get(),
+        )
+    }
     viewModelOf(::ShellViewModel)
     // Home's rails are core's, shared with the phone app; the view model only decorates them.
     // LiveEpgReader is registered because GuideReader now needs one: a guide row whose stored data

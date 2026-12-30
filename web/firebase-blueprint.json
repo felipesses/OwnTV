@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Perfil de Usuário",
+      "description": "Perfil individual dentro da conta do usuário no NexusTV",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário autenticado no Firebase Auth",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Nome de exibição do perfil",
+          "maxLength": 60
+        },
+        "avatarColor": {
+          "type": "string",
+          "description": "Cor hexadecimal de destaque do perfil",
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp epoch em milissegundos de criação"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Timestamp epoch em milissegundos da última atualização"
+        }
+      },
+      "required": ["ownerId", "name", "avatarColor", "createdAt", "updatedAt"]
+    },
+    "PlaylistSource": {
+      "title": "Fonte IPTV",
+      "description": "Configuração de lista M3U ou servidor Xtream Codes salva pelo usuário",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do proprietário da fonte",
+          "maxLength": 128
+        },
+        "profileId": {
+          "type": "string",
+          "description": "ID do perfil vinculado",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Nome amigável da fonte IPTV",
+          "maxLength": 80
+        },
+        "kind": {
+          "type": "string",
+          "description": "Tipo da fonte (xtream ou m3u)",
+          "maxLength": 16,
+          "pattern": "^(xtream|m3u)$"
+        },
+        "serverUrl": {
+          "type": "string",
+          "description": "URL base do painel Xtream ou URL da lista M3U",
+          "maxLength": 2048
+        },
+        "username": {
+          "type": "string",
+          "description": "Usuário Xtream (vazio para M3U)",
+          "maxLength": 256
+        },
+        "password": {
+          "type": "string",
+          "description": "Senha Xtream (vazio para M3U)",
+          "maxLength": 256
+        },
+        "epgUrl": {
+          "type": "string",
+          "description": "URL opcional de XMLTV adicional",
+          "maxLength": 2048
+        },
+        "useBrasilEpg": {
+          "type": "boolean",
+          "description": "Se deve aplicar o Guia EPG Brasil integrado automaticamente"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp epoch em milissegundos de criação"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Timestamp epoch em milissegundos da última atualização"
+        }
+      },
+      "required": ["ownerId", "profileId", "name", "kind", "serverUrl", "username", "password", "epgUrl", "useBrasilEpg", "createdAt", "updatedAt"]
+    },
+    "FavoriteItem": {
+      "title": "Item Favorito",
+      "description": "Canal, filme ou série favoritado pelo usuário",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do proprietário",
+          "maxLength": 128
+        },
+        "profileId": {
+          "type": "string",
+          "description": "ID do perfil",
+          "maxLength": 128
+        },
+        "itemKey": {
+          "type": "string",
+          "description": "Identificador único do item no catálogo",
+          "maxLength": 512
+        },
+        "section": {
+          "type": "string",
+          "description": "Seção do conteúdo (live, movie ou series)",
+          "maxLength": 16,
+          "pattern": "^(live|movie|series)$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Título do canal, filme ou série",
+          "maxLength": 240
+        },
+        "posterUrl": {
+          "type": "string",
+          "description": "Logo ou pôster do item",
+          "maxLength": 2048
+        },
+        "streamUrl": {
+          "type": "string",
+          "description": "URL de reprodução direta",
+          "maxLength": 2048
+        },
+        "categoryName": {
+          "type": "string",
+          "description": "Categoria original do item",
+          "maxLength": 120
+        },
+        "tvgId": {
+          "type": "string",
+          "description": "Identificador EPG do canal",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp epoch de criação"
+        }
+      },
+      "required": ["ownerId", "profileId", "itemKey", "section", "title", "posterUrl", "streamUrl", "categoryName", "tvgId", "createdAt"]
+    },
+    "WatchProgress": {
+      "title": "Histórico e Progresso de Reprodução",
+      "description": "Posição salva de filmes, episódios ou último canal assistido",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do proprietário",
+          "maxLength": 128
+        },
+        "profileId": {
+          "type": "string",
+          "description": "ID do perfil",
+          "maxLength": 128
+        },
+        "itemKey": {
+          "type": "string",
+          "description": "Identificador único do item",
+          "maxLength": 512
+        },
+        "section": {
+          "type": "string",
+          "description": "Seção do item (live, movie ou series)",
+          "maxLength": 16,
+          "pattern": "^(live|movie|series)$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Título exibido em Continuar Assistindo",
+          "maxLength": 240
+        },
+        "posterUrl": {
+          "type": "string",
+          "description": "Logo ou pôster",
+          "maxLength": 2048
+        },
+        "streamUrl": {
+          "type": "string",
+          "description": "URL de reprodução",
+          "maxLength": 2048
+        },
+        "positionSec": {
+          "type": "number",
+          "description": "Posição assistida em segundos"
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Duração total em segundos (0 para TV ao vivo)"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Timestamp epoch da última reprodução"
+        }
+      },
+      "required": ["ownerId", "profileId", "itemKey", "section", "title", "posterUrl", "streamUrl", "positionSec", "durationSec", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": "Profile",
+      "description": "Perfis personalizados de cada usuário"
+    },
+    "/playlists/{playlistId}": {
+      "schema": "PlaylistSource",
+      "description": "Fontes Xtream Codes e listas M3U sincronizadas do usuário"
+    },
+    "/favorites/{favoriteId}": {
+      "schema": "FavoriteItem",
+      "description": "Canais, filmes e séries favoritados por perfil"
+    },
+    "/watchHistory/{historyId}": {
+      "schema": "WatchProgress",
+      "description": "Progresso de reprodução e últimos itens assistidos"
+    }
+  }
+}

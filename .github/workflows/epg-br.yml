@@ -1,0 +1,62 @@
+name: EPG Brasil (NexusTV)
+
+on:
+  schedule:
+    - cron: '0 8,20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexustv-epg-br
+  cancel-in-progress: false
+
+jobs:
+  build-epg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependências dos scrapers
+        run: pip install -r tools/epg-br/requirements.txt
+
+      - name: Executar scrapers brasileiros (com fallback resiliente)
+        working-directory: tools/epg-br
+        run: |
+          for script in Scrapers/scraper_*.py; do
+            echo "=== Executando $script ==="
+            timeout 8m python3 "$script" || echo "::warning::$script falhou ou excedeu o tempo; fallback upstream será usado para este feed."
+          done
+
+      - name: Mesclar, injetar aliases BR e compactar em GZIP
+        run: |
+          python3 tools/epg-br/mesclador.py \
+            --source-dir tools/epg-br \
+            --from-upstream \
+            --out dist/epg-br.xml.gz \
+            --ufc-out dist/epg-ufc.xml.gz \
+            --min-programmes 10000
+          gzip -t dist/epg-br.xml.gz
+          gzip -t dist/epg-ufc.xml.gz
+          ls -lh dist/epg-*.xml.gz
+
+      - name: Publicar na rolling release epg-latest (sem poluir commits da main)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view epg-latest >/dev/null 2>&1; then
+            gh release create epg-latest \
+              --title "EPG Brasil (Atualização Automática 2x/dia)" \
+              --notes "Guia de programação XMLTV brasileiro compactado em GZIP (atualizado automaticamente às 08:00 e 20:00 UTC a partir dos scrapers EPG-Scrapper-BR)." \
+              --prerelease \
+              dist/epg-br.xml.gz dist/epg-ufc.xml.gz
+          else
+            gh release upload epg-latest dist/epg-br.xml.gz dist/epg-ufc.xml.gz --clobber
+          fi

@@ -101,14 +101,14 @@ private val PixelSide = Color(CorePixelMark.SIDE)
 private val PixelPower = Color(CorePixelMark.POWER)
 
 /**
- * The wordmark: lowercase "own" in cream, "tv" in [tv] (the accent), drawn from
- * core's two vectors at [width]; its height follows the 988 × 182 drawing.
+ * The wordmark: lowercase "nexus" in cream, "tv" in [tv] (the accent), drawn from
+ * the two geometric vectors at [width]; its height follows the 3994 × 726 drawing.
  */
 @Composable
 fun Wordmark(width: Dp, modifier: Modifier = Modifier, tv: Color = stageAccent.accent, own: Color = WordmarkCream) {
-    Box(modifier.width(width).height(width * 182f / 988f)) {
-        Image(painterResource(R.drawable.owntv_wordmark_own), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(own))
-        Image(painterResource(R.drawable.owntv_wordmark_tv), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(tv))
+    Box(modifier.width(width).height(width * 726f / 3994f)) {
+        Image(painterResource(R.drawable.nexustv_wordmark_nexus), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(own))
+        Image(painterResource(R.drawable.nexustv_wordmark_tv), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(tv))
     }
 }
 

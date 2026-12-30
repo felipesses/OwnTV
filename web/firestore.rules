@@ -1,0 +1,257 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection profiles/{profileId} (ID prefix: <uid>_*, size <= 128):
+//   ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//   name: string (required, size 1..60)
+//   avatarColor: string (required, hex #RRGGBB, size 7)
+//   createdAt: number (required, immutable, >= 0)
+//   updatedAt: number (required, >= 0)
+// - Collection playlists/{playlistId} (ID prefix: <uid>_*, size <= 256):
+//   ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//   profileId: string (required, immutable, must reference owned /profiles/{profileId}, size 1..128)
+//   name: string (required, size 1..80)
+//   kind: string (required, 'xtream' | 'm3u')
+//   serverUrl: string (required, http(s)://<host>, size 8..2048)
+//   username: string (required, size 0..256)
+//   password: string (required, size 0..256)
+//   epgUrl: string (required, empty or http(s)://<host>, size 0..2048)
+//   useBrasilEpg: bool (required)
+//   createdAt: number (required, immutable, >= 0)
+//   updatedAt: number (required, >= 0)
+// - Collection favorites/{favoriteId} (ID prefix: <uid>_*, size <= 256):
+//   ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//   profileId: string (required, immutable, must reference owned /profiles/{profileId}, size 1..128)
+//   itemKey: string (required, immutable, size 1..512)
+//   section: string (required, 'live' | 'movie' | 'series')
+//   title: string (required, size 1..240)
+//   posterUrl: string (required, empty or http(s)://<host>, size 0..2048)
+//   streamUrl: string (required, empty or http(s)://<host>, size 0..2048)
+//   categoryName: string (required, size 0..120)
+//   tvgId: string (required, size 0..160)
+//   createdAt: number (required, immutable, >= 0)
+// - Collection watchHistory/{historyId} (ID prefix: <uid>_*, size <= 256):
+//   ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//   profileId: string (required, immutable, must reference owned /profiles/{profileId}, size 1..128)
+//   itemKey: string (required, immutable, size 1..512)
+//   section: string (required, 'live' | 'movie' | 'series')
+//   title: string (required, size 1..240)
+//   posterUrl: string (required, empty or http(s)://<host>, size 0..2048)
+//   streamUrl: string (required, empty or http(s)://<host>, size 0..2048)
+//   positionSec: number (required, >= 0)
+//   durationSec: number (required, >= 0)
+//   updatedAt: number (required, >= 0)
+//
+// Access Matrix:
+// - All 4 collections are strictly private per-user documents in caller's `<uid>_*` ID namespace:
+//   get: owner of existing doc, or non-existent doc check restricted strictly to caller's `<uid>_*` namespace
+//   list, delete: owner only (resource.data.ownerId == request.auth.uid)
+//   create: authenticated owner only + caller `<uid>_*` document ID namespace + strict schema validation (fail-fast) + owned parent profile verification
+//   update: authenticated owner only + immutable ownerId/profileId/itemKey/createdAt + strict schema validation
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isOwnPrefixedId(docId, maxLen) {
+      return isAuthenticated()
+        && docId.size() > request.auth.uid.size() + 1
+        && docId.size() <= maxLen
+        && docId[0:request.auth.uid.size() + 1] == request.auth.uid + '_';
+    }
+
+    function canGetOwnDoc(docId, maxLen) {
+      return isDocOwner() || (resource == null && isOwnPrefixedId(docId, maxLen));
+    }
+
+    function ownsProfile(pid) {
+      return isAuthenticated()
+        && pid is string
+        && pid.size() >= 1
+        && pid.size() <= 128
+        && exists(/databases/$(database)/documents/profiles/$(pid))
+        && get(/databases/$(database)/documents/profiles/$(pid)).data.ownerId == request.auth.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isRequiredHttpUrl(val) {
+      return val is string
+        && val.size() >= 8
+        && val.size() <= 2048
+        && val.matches('^https?://[^\\s/]+.*');
+    }
+
+    function isOptionalHttpUrl(val) {
+      return val is string
+        && (val == '' || isRequiredHttpUrl(val));
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidSection(val) {
+      return val is string && (val == 'live' || val == 'movie' || val == 'series');
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isValidProfile(data) {
+      return hasRequiredFields(['ownerId', 'name', 'avatarColor', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'name', 'avatarColor', 'createdAt', 'updatedAt'])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.name, 60)
+        && isHexColor(data.avatarColor)
+        && isNonNegNumber(data.createdAt)
+        && isNonNegNumber(data.updatedAt);
+    }
+
+    function isValidPlaylist(data) {
+      return hasRequiredFields([
+          'ownerId', 'profileId', 'name', 'kind', 'serverUrl',
+          'username', 'password', 'epgUrl', 'useBrasilEpg', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'profileId', 'name', 'kind', 'serverUrl',
+          'username', 'password', 'epgUrl', 'useBrasilEpg', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.profileId, 128)
+        && isNonEmptyString(data.name, 80)
+        && (data.kind == 'xtream' || data.kind == 'm3u')
+        && isRequiredHttpUrl(data.serverUrl)
+        && isBoundedString(data.username, 256)
+        && isBoundedString(data.password, 256)
+        && isOptionalHttpUrl(data.epgUrl)
+        && data.useBrasilEpg is bool
+        && isNonNegNumber(data.createdAt)
+        && isNonNegNumber(data.updatedAt);
+    }
+
+    function isValidFavorite(data) {
+      return hasRequiredFields([
+          'ownerId', 'profileId', 'itemKey', 'section', 'title',
+          'posterUrl', 'streamUrl', 'categoryName', 'tvgId', 'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'profileId', 'itemKey', 'section', 'title',
+          'posterUrl', 'streamUrl', 'categoryName', 'tvgId', 'createdAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.profileId, 128)
+        && isNonEmptyString(data.itemKey, 512)
+        && isValidSection(data.section)
+        && isNonEmptyString(data.title, 240)
+        && isOptionalHttpUrl(data.posterUrl)
+        && isOptionalHttpUrl(data.streamUrl)
+        && isBoundedString(data.categoryName, 120)
+        && isBoundedString(data.tvgId, 160)
+        && isNonNegNumber(data.createdAt);
+    }
+
+    function isValidWatchProgress(data) {
+      return hasRequiredFields([
+          'ownerId', 'profileId', 'itemKey', 'section', 'title',
+          'posterUrl', 'streamUrl', 'positionSec', 'durationSec', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'profileId', 'itemKey', 'section', 'title',
+          'posterUrl', 'streamUrl', 'positionSec', 'durationSec', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.profileId, 128)
+        && isNonEmptyString(data.itemKey, 512)
+        && isValidSection(data.section)
+        && isNonEmptyString(data.title, 240)
+        && isOptionalHttpUrl(data.posterUrl)
+        && isOptionalHttpUrl(data.streamUrl)
+        && isNonNegNumber(data.positionSec)
+        && isNonNegNumber(data.durationSec)
+        && isNonNegNumber(data.updatedAt);
+    }
+
+    match /profiles/{profileId} {
+      allow get: if canGetOwnDoc(profileId, 128);
+      allow list, delete: if isDocOwner();
+      allow create: if isAuthenticated()
+        && isOwnPrefixedId(profileId, 128)
+        && isValidProfile(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidProfile(request.resource.data);
+    }
+
+    match /playlists/{playlistId} {
+      allow get: if canGetOwnDoc(playlistId, 256);
+      allow list, delete: if isDocOwner();
+      allow create: if isAuthenticated()
+        && isOwnPrefixedId(playlistId, 256)
+        && isValidPlaylist(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && ownsProfile(request.resource.data.profileId);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'profileId', 'createdAt'])
+        && isValidPlaylist(request.resource.data);
+    }
+
+    match /favorites/{favoriteId} {
+      allow get: if canGetOwnDoc(favoriteId, 256);
+      allow list, delete: if isDocOwner();
+      allow create: if isAuthenticated()
+        && isOwnPrefixedId(favoriteId, 256)
+        && isValidFavorite(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && ownsProfile(request.resource.data.profileId);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'profileId', 'itemKey', 'createdAt'])
+        && isValidFavorite(request.resource.data);
+    }
+
+    match /watchHistory/{historyId} {
+      allow get: if canGetOwnDoc(historyId, 256);
+      allow list, delete: if isDocOwner();
+      allow create: if isAuthenticated()
+        && isOwnPrefixedId(historyId, 256)
+        && isValidWatchProgress(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && ownsProfile(request.resource.data.profileId);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'profileId', 'itemKey'])
+        && isValidWatchProgress(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

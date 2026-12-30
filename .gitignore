@@ -57,3 +57,16 @@ replay_pid*.log
 
 # Local-only archive (old detailed changelogs etc.), never committed
 /archive/
+
+# Release packaging output & EPG generated XML/GZIP files
+/dist/
+tools/epg-br/epg*.xml
+tools/epg-br/epg*.xml.gz
+tools/epg-br/__pycache__/
+tools/epg-br/.venv/
+
+# Web PWA build & runtime secrets
+web/node_modules/
+web/dist/
+web/.env*
+
