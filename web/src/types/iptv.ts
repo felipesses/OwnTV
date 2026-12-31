@@ -145,4 +145,5 @@ export interface PlayableItem {
   categoryName: string;
   tvgId: string;
   startAtSec?: number;
+  directOnly?: boolean;
 }

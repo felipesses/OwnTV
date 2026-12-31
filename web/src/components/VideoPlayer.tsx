@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { EpgProgramme, PlayableItem } from '../types/iptv';
+import { directPlaybackAttempts } from '../lib/addonPlayback';
 import { nextRecovery, samplePlayback, type WatchdogState } from '../lib/playbackRecovery';
 
 interface VideoPlayerProps {
@@ -76,6 +77,7 @@ function buildPlaybackAttempts(
   };
 
   const primary = item.streamUrl;
+  if (item.directOnly) return directPlaybackAttempts(primary, preferredEngine, engine => engine === 'native' || (engine === 'hls' ? Hls.isSupported() : mpegts.isSupported()));
   const fallback = item.fallbackUrl || '';
   const isTs = TS_EXT_RE.test(primary);
   const isHls = HLS_EXT_RE.test(primary);
@@ -164,7 +166,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [qualityLevels, setQualityLevels] = useState<Array<{ index: number; label: string }>>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const scope = JSON.stringify([item.key, item.streamUrl, item.fallbackUrl, item.section, useProxy, enginePreference, reloadNonce]);
+  const scope = JSON.stringify([item.key, item.streamUrl, item.fallbackUrl, item.section, item.directOnly, useProxy, enginePreference, reloadNonce]);
   const attemptIndex = recovery.scope === scope ? recovery.index : 0;
   const retryCount = recovery.scope === scope ? recovery.retries : 0;
   const vodResume = useRef({ key: '', position: 0 });
@@ -172,7 +174,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const attempts = useMemo(
     () => buildPlaybackAttempts(item, useProxy, enginePreference),
-    [item.streamUrl, item.fallbackUrl, item.section, useProxy, enginePreference]
+    [item.streamUrl, item.fallbackUrl, item.section, item.directOnly, useProxy, enginePreference]
   );
 
   const currentAttempt = attempts[Math.min(attemptIndex, Math.max(0, attempts.length - 1))];
@@ -564,7 +566,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             <option value="native">Motor: Nativo</option>
           </select>
 
-          <button
+          {!item.directOnly && <button
             onClick={() => setUseProxy((v) => !v)}
             title="Alternar túnel HTTPS compatível com servidores HTTP sem CORS"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
@@ -575,7 +577,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           >
             <ShieldCheck className="h-3.5 w-3.5" />
             {useProxy ? 'Túnel Ativo' : 'Conexão Direta'}
-          </button>
+          </button>}
 
           {qualityLevels.length > 1 && (
             <select
@@ -593,7 +595,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             </select>
           )}
 
-          <button
+          {!item.directOnly && <button
             onClick={onToggleFavorite}
             className={`rounded-lg border p-2 transition ${
               isFavorite
@@ -603,7 +605,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             title={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
           >
             <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
-          </button>
+          </button>}
 
           <button
             onClick={() => {
@@ -679,12 +681,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 <RefreshCw className="h-4 w-4" />
                 Tentar novamente
               </button>
-              <button
+              {!item.directOnly && <button
                 onClick={() => setUseProxy((v) => !v)}
                 className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15"
               >
                 {useProxy ? 'Testar conexão direta' : 'Usar túnel compatível'}
-              </button>
+              </button>}
             </div>
           </div>
         )}

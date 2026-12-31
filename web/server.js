@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { assertSafeExternalUrl, rewriteHlsManifest } from './lib/ssrf.mjs';
+import { addonResourceUrl, fetchAddonJson, sanitizeAddonResponse } from './lib/addons.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -74,6 +75,33 @@ async function safeFetchWithRedirects(targetUrl, options = {}, maxRedirects = MA
   }
   throw new Error('Limite de redirecionamentos excedido.');
 }
+
+// Add-ons never use the unrestricted generic stream proxy. JSON requests are bounded,
+// same-origin, and pass only protocol-specific paths to a pinned HTTPS connection.
+let addonInFlight = 0;
+const addonRequests = new Map();
+app.post('/api/addons', (req,res,next)=>express.json({limit:'8kb'})(req,res,err=>{
+  if(err){res.removeHeader('Access-Control-Allow-Origin');return res.status(400).json({error:'Solicitação inválida.'});}
+  next();
+}), async (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  res.removeHeader('Access-Control-Allow-Origin');
+  const origin=req.headers.origin;
+  if(req.headers['sec-fetch-site']==='cross-site' || (origin && ![`https://${req.headers.host}`,`http://${req.headers.host}`].includes(origin))) return res.status(403).json({error:'Origem não permitida.'});
+  const now=Date.now();
+  for(const [key,value] of addonRequests) if(now-value.start>60000) addonRequests.delete(key);
+  const ip=req.ip || 'unknown'; const rate=addonRequests.get(ip)||{start:now,count:0};
+  if(rate.count>=60 || addonInFlight>=12 || addonRequests.size>=1000&&!addonRequests.has(ip)) return res.status(429).json({error:'Muitas solicitações. Tente novamente.'});
+  rate.count++; addonRequests.set(ip,rate); addonInFlight++;
+  try {
+    const b=req.body||{};
+    const url=addonResourceUrl(b.manifestUrl,b.resource,b.type,b.id,b.extra||{});
+    const data=await fetchAddonJson(url);
+    res.json(sanitizeAddonResponse(b.resource,data));
+  } catch {
+    res.status(502).json({error:'Não foi possível consultar o add-on. Confira a URL e a configuração.'});
+  } finally {addonInFlight--;}
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({

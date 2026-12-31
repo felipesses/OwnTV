@@ -178,6 +178,7 @@ fun OwnTVShell(
     var openEpgAdd by remember { mutableStateOf(false) }
     // Files' "Add Jellyfin server": Settings opens on Sources with the add form up.
     var openSourceAdd by remember { mutableStateOf(false) }
+    var openAddonReturn by remember { mutableStateOf(false) }
     // Setup's "Add a TV guide" lands on the same page once the shell is up.
     LaunchedEffect(Unit) {
         if (PendingShellRequest.addEpg) {
@@ -1382,7 +1383,7 @@ fun OwnTVShell(
                                 .focusGroup(),
                         )
 
-                        selectedSection == MainSection.SETTINGS -> tv.own.owntv.features.settings.lock.SettingsPinGate(onDismiss = { settingsStart = null; openEpgAdd = false; openSourceAdd = false; restoreFocus = true; onSelectSection(shellVm.sectionToLeaveLockedSettings()) }) { SettingsScreen(
+                        selectedSection == MainSection.SETTINGS -> tv.own.owntv.features.settings.lock.SettingsPinGate(onDismiss = { settingsStart = null; openEpgAdd = false; openSourceAdd = false; openAddonReturn = false; restoreFocus = true; onSelectSection(shellVm.sectionToLeaveLockedSettings()) }) { SettingsScreen(
                             themeMode = themeMode,
                             uiZoomPercent = uiZoomPercent,
                             onSetZoom = onSetZoom,
@@ -1398,6 +1399,17 @@ fun OwnTVShell(
                             onSourceAddConsumed = { openSourceAdd = false },
                             start = settingsStart,
                             onStartConsumed = { settingsStart = null },
+                            openAddonReturn = openAddonReturn,
+                            onAddonReturnConsumed = { openAddonReturn = false },
+                            onPlayAddon = { title, url ->
+                                openAddonReturn = true
+                                openFullscreen(MainSection.SETTINGS)
+                                liveVm.stopPreview()
+                                player.play(url, title = title, isLive = false,
+                                    contentKey = tv.own.owntv.features.addons.AddonClient.playbackKey(settingsRepo.activeProfileId.value, url))
+                                playerMode = PlayerMode.FULLSCREEN
+                            },
+
                             onOpenSportsTeam = { t ->
                                 sportsMatchRequests.pendingTeam.value = t
                                 onSelectSection(MainSection.SPORTS)

@@ -76,6 +76,7 @@ import type {
 import { VideoPlayer } from './components/VideoPlayer';
 import { EpgGuideView } from './components/EpgGuideView';
 import { AddSourceModal } from './components/AddSourceModal';
+import { AddonSources } from './components/AddonSources';
 import { InstallDevicesModal } from './components/InstallDevicesModal';
 import { SeriesModal } from './components/SeriesModal';
 import CinematicHome from './components/CinematicHome';
@@ -84,7 +85,7 @@ import LiveTvStage from './components/LiveTvStage';
 import { scopedProfile } from './lib/uiLayout';
 import { useRemoteNavigation } from './lib/remoteNavigation';
 
-type NavTab = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'favorites' | 'sources' | 'more';
+type NavTab = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'favorites' | 'sources' | 'addons' | 'more';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -132,6 +133,8 @@ export function App() {
   const [selectedMovie, setSelectedMovie] = useState<VodMovie | null>(null);
   useEffect(() => { if (!selectedMovie) return; const close = (event: KeyboardEvent) => { if (event.key === "Escape") setSelectedMovie(null); }; window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close); }, [selectedMovie]);
   const closePlayer = () => { setPlayingItem(null); setInlinePlayback(false); };
+  const addonScope = (user?.uid || 'guest') + ':' + activeProfileId;
+  useEffect(()=>{setPlayingItem(old=>old?.directOnly?null:old)},[addonScope]);
   useEffect(() => { if (inlinePlayback && tab !== 'live') { setPlayingItem(null); setInlinePlayback(false); } }, [tab, inlinePlayback]);
   const [selectedSeries, setSelectedSeries] = useState<SeriesItem | null>(null);
   const [showAddSource, setShowAddSource] = useState(false);
@@ -418,6 +421,7 @@ export function App() {
   };
 
   const handleToggleFavorite = async (item: PlayableItem) => {
+    if (item.directOnly) return;
     const signed = await ensureAuthenticated();
     if (!signed) return;
     const profileId = await ensureUserProfileId(activeProfileId);
@@ -439,7 +443,7 @@ export function App() {
 
   const handleSaveProgress = useCallback(
     (positionSec: number, durationSec: number) => {
-      if (!playingItem || !auth.currentUser) return;
+      if (!playingItem || playingItem.directOnly || !auth.currentUser) return;
       saveCloudWatchProgress({
         id: '',
         ownerId: auth.currentUser.uid,
@@ -584,6 +588,7 @@ export function App() {
     { id: 'series', label: 'Séries', icon: Clapperboard },
     { id: 'favorites', label: 'Favoritos', icon: Heart },
     { id: 'sources', label: 'Fontes', icon: Settings },
+    { id: 'addons', label: 'Add-ons', icon: Layers },
   ];
 
   const openResume = (h: WatchProgress) => {
@@ -602,13 +607,13 @@ export function App() {
   const navigate = (next: NavTab) => { setTab(next); if (next !== 'live' && inlinePlayback) closePlayer(); };
   const isInline = Boolean(playingItem && inlinePlayback && tab === 'live' && playingItem.section === 'live');
   useRemoteNavigation(Boolean(showAddSource || showInstallModal || selectedSeries || selectedMovie || (playingItem && !isInline)));
-  const playerView = playingItem ? <VideoPlayer item={playingItem} embedded={isInline} isFavorite={favoriteKeys.has(playingItem.key)} nowProgramme={activePlayerEpg.now} nextProgramme={activePlayerEpg.next} onToggleFavorite={()=>handleToggleFavorite(playingItem)} onClose={closePlayer} onProgress={handleSaveProgress}/> : null;
+  const playerView = playingItem ? <VideoPlayer item={playingItem} embedded={isInline} isFavorite={favoriteKeys.has(playingItem.key)} nowProgramme={activePlayerEpg.now} nextProgramme={activePlayerEpg.next} onToggleFavorite={()=>handleToggleFavorite(playingItem)} onClose={closePlayer} onProgress={playingItem.directOnly?undefined:handleSaveProgress}/> : null;
   const mobileNav = [
     {id:'home' as NavTab,label:'Início', icon:Home, active:tab==='home'},
     {id:'live' as NavTab,label:'Ao vivo',icon:Tv,active:tab==='live'},
     {id:'guide' as NavTab,label:'Guia',icon:CalendarClock,active:tab==='guide'},
     {id:'movies' as NavTab,label:'Biblioteca',icon:Clapperboard,active:['movies','series','favorites'].includes(tab)},
-    {id:'more' as NavTab,label:'Mais',icon:Ellipsis,active:['more','sources'].includes(tab)},
+    {id:'more' as NavTab,label:'Mais',icon:Ellipsis,active:['more','sources','addons'].includes(tab)},
   ];
   return (
     <div className="nexus-shell" data-remote-root>
@@ -842,11 +847,13 @@ export function App() {
             </div>
           )}
 
-          {tab === 'more' && <div className="more-page"><h1>Mais</h1><p>Personalize seu NexusTV e gerencie a biblioteca.</p><div className="more-grid"><button onClick={()=>navigate('favorites')}><Heart/><span>Favoritos</span><ArrowRightIcon/></button><button onClick={()=>navigate('sources')}><Layers/><span>Fontes e perfis</span><ArrowRightIcon/></button><button onClick={()=>setShowAddSource(true)}><Plus/><span>Adicionar fonte</span><ArrowRightIcon/></button><button onClick={()=>setShowInstallModal(true)}><Smartphone/><span>Instalar na TV e Android</span><ArrowRightIcon/></button>{authReady&&<button onClick={()=>user?signOutGoogle():ensureAuthenticated()}>{user?<LogOut/>:<LogIn/>}<span>{user?'Sair da conta':'Entrar com Google'}</span><ArrowRightIcon/></button>}</div></div>}
+          {tab === 'more' && <div className="more-page"><h1>Mais</h1><p>Personalize seu NexusTV e gerencie a biblioteca.</p><div className="more-grid"><button onClick={()=>navigate('favorites')}><Heart/><span>Favoritos</span><ArrowRightIcon/></button><button onClick={()=>navigate('sources')}><Layers/><span>Fontes e perfis</span><ArrowRightIcon/></button><button onClick={()=>navigate('addons')}><Layers/><span>Add-ons</span><ArrowRightIcon/></button><button onClick={()=>setShowAddSource(true)}><Plus/><span>Adicionar fonte</span><ArrowRightIcon/></button><button onClick={()=>setShowInstallModal(true)}><Smartphone/><span>Instalar na TV e Android</span><ArrowRightIcon/></button>{authReady&&<button onClick={()=>user?signOutGoogle():ensureAuthenticated()}>{user?<LogOut/>:<LogIn/>}<span>{user?'Sair da conta':'Entrar com Google'}</span><ArrowRightIcon/></button>}</div></div>}
 
           {/* ABA FONTES & PERFIS */}
+          {tab === 'addons' && authReady && <AddonSources key={addonScope} scope={addonScope} onPlay={item=>{setInlinePlayback(false);setPlayingItem(item)}}/>}
           {tab === 'sources' && (
             <div className="grid gap-6 lg:grid-cols-2">
+              {authReady&&<AddonSources key={addonScope} scope={addonScope} onPlay={item=>{setInlinePlayback(false);setPlayingItem(item)}}/>}
               {/* Fontes IPTV */}
               <section className="stage-card space-y-4 rounded-2xl p-5">
                 <div className="flex items-center justify-between">

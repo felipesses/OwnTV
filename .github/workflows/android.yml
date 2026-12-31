@@ -2,7 +2,7 @@ name: Android CI (NexusTV TV + Mobile)
 
 on:
   push:
-    branches: [ main, "perf/playback-resilience" ]
+    branches: [ main, "perf/playback-resilience", "feat/stremio-addons" ]
     tags: [ "v*" ]
   pull_request:
     branches: [ main ]

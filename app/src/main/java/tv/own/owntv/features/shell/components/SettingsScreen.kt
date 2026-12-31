@@ -159,6 +159,9 @@ fun SettingsScreen(
     onStartConsumed: () -> Unit = {},
     /** Settings → Sports → My teams: OK on a followed team opens its page in the Sports section. */
     onOpenSportsTeam: (tv.own.owntv.core.sports.FollowedTeam) -> Unit = {},
+    onPlayAddon: (String, String) -> Unit = { _, _ -> },
+    openAddonReturn: Boolean = false,
+    onAddonReturnConsumed: () -> Unit = {},
 ) {
     // A cross-script language change recreates the Activity so Android can apply the new script's
     // shaping and font fallback. Keep the open settings sub-screen across that configuration change
@@ -167,6 +170,7 @@ fun SettingsScreen(
     // Deep-link from the Guide's "Add EPG" button: jump straight to EPG Sources in add mode.
     var consumeEpgAdd by remember { mutableStateOf(false) }
     var consumeSourceAdd by remember { mutableStateOf(false) }
+    var consumeAddonReturn by remember { mutableStateOf(false) }
     var showZoom by remember { mutableStateOf(false) }
     var showAppIcon by remember { mutableStateOf(false) }
     var showPopupSize by remember { mutableStateOf(false) }
@@ -411,6 +415,10 @@ fun SettingsScreen(
         if (openSourceAdd) { consumeSourceAdd = true; open(SettingsTab.SOURCES); onSourceAddConsumed() }
     }
 
+    LaunchedEffect(openAddonReturn) {
+        if (openAddonReturn) { consumeAddonReturn = true; open(SettingsTab.SOURCES); onAddonReturnConsumed() }
+    }
+
     // Sub-screens sit below the status cluster (StageContentTop), 6 dp in from the edges.
     val sub = modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp, top = StageContentTop)
     // A full page's search hands over to Settings search, keyboard up.
@@ -419,7 +427,7 @@ fun SettingsScreen(
     CompositionLocalProvider(tv.own.owntv.features.settings.LocalSettingsSearch provides openSearch) {
     when (tab) {
         SettingsTab.LANGUAGE -> { LanguageSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
-        SettingsTab.SOURCES -> { ManageSourcesScreen(onBack = { tab = SettingsTab.ROOT; consumeSourceAdd = false }, modifier = modifier, startOnAdd = consumeSourceAdd) }
+        SettingsTab.SOURCES -> { ManageSourcesScreen(onBack = { tab = SettingsTab.ROOT; consumeSourceAdd = false; consumeAddonReturn = false }, modifier = modifier, startOnAdd = consumeSourceAdd, startOnAddons = consumeAddonReturn, onPlayAddon = onPlayAddon) }
         SettingsTab.EPG -> { tv.own.owntv.features.settings.EpgSourcesScreen(onBack = { tab = SettingsTab.ROOT; consumeEpgAdd = false }, modifier = modifier, startOnAdd = consumeEpgAdd) }
         SettingsTab.BACKUP -> { BackupScreen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
         SettingsTab.LOCAL_SYNC -> { LocalSyncScreen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
