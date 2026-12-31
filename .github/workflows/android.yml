@@ -2,7 +2,7 @@ name: Android CI (NexusTV TV + Mobile)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "perf/playback-resilience" ]
     tags: [ "v*" ]
   pull_request:
     branches: [ main ]
@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Checkout OwnTV_Core (composite build)
-        run: git clone --depth=1 https://github.com/ahXN00/OwnTV_Core.git "$RUNNER_TEMP/OwnTV_Core"
+        run: bash tools/checkout-core.sh "$RUNNER_TEMP/OwnTV_Core"
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -49,6 +49,9 @@ jobs:
           chmod +x ./gradlew
           ./gradlew -Powntv.corePath="$RUNNER_TEMP/OwnTV_Core" :app:testStandardDebugUnitTest :app-mobile:testStandardDebugUnitTest --stacktrace
 
+      - name: Testes unitários do motor de reprodução (Core fixado)
+        run: ./gradlew -p "$RUNNER_TEMP/OwnTV_Core" :player-core:testDebugUnitTest --stacktrace
+
       - name: Android Lint (TV e Mobile)
         if: always()
         continue-on-error: true
@@ -64,13 +67,14 @@ jobs:
             app/build/reports/lint-results-*.html
             app/build/reports/lint-results-*.txt
             app-mobile/build/reports/tests/**
+            ${{ runner.temp }}/OwnTV_Core/player-core/build/reports/tests/**
             app-mobile/build/reports/lint-results-*.html
             app-mobile/build/reports/lint-results-*.txt
           if-no-files-found: warn
 
   build:
     needs: check
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     env:
       IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -81,7 +85,7 @@ jobs:
           fetch-depth: 0
 
       - name: Checkout OwnTV_Core (composite build)
-        run: git clone --depth=1 https://github.com/ahXN00/OwnTV_Core.git "$RUNNER_TEMP/OwnTV_Core"
+        run: bash tools/checkout-core.sh "$RUNNER_TEMP/OwnTV_Core"
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4

@@ -44,13 +44,23 @@ https://github.com/felipesses/OwnTV/releases/latest/download/NexusTV-Mobile.apk
 
 ### Android TV & Android Mobile
 
+Os builds de estabilidade usam o código-fonte do OwnTV_Core fixado em [gradle/owntv-core-revision.txt](gradle/owntv-core-revision.txt), incluindo as correções recentes de reconexão e reprodução 4K ainda não publicadas no Maven. Para reproduzir o CI localmente, use um diretório novo para o checkout do Core (o script não sobrescreve arquivos existentes):
+
 ```bash
+bash tools/checkout-core.sh ../OwnTV_Core-pinned
+CORE_PATH="$(cd ../OwnTV_Core-pinned && pwd)"
+
 # Testes unitários (TV + Mobile)
-./gradlew :app:testStandardDebugUnitTest :app-mobile:testStandardDebugUnitTest
+./gradlew -Powntv.corePath="$CORE_PATH" :app:testStandardDebugUnitTest :app-mobile:testStandardDebugUnitTest
+
+# Testes do motor de reprodução
+./gradlew -p "$CORE_PATH" :player-core:testDebugUnitTest
 
 # Build dos APKs ARM (arm64-v8a + armeabi-v7a)
-./gradlew :app:assembleStandardRelease :app-mobile:assembleStandardRelease
+./gradlew -Powntv.corePath="$CORE_PATH" :app:assembleStandardRelease :app-mobile:assembleStandardRelease
 ```
+
+Sem `owntv.corePath`, o Gradle mantém o artefato Maven 1.0.73 declarado no catálogo; ele não contém necessariamente as correções do checkout fixado. Atualize a revisão somente após validar a compatibilidade, testes e migrações.
 
 ### Web PWA & Proxy IPTV (`web/`)
 
