@@ -159,7 +159,7 @@ fun SettingsScreen(
     onStartConsumed: () -> Unit = {},
     /** Settings → Sports → My teams: OK on a followed team opens its page in the Sports section. */
     onOpenSportsTeam: (tv.own.owntv.core.sports.FollowedTeam) -> Unit = {},
-    onPlayAddon: (String, String) -> Unit = { _, _ -> },
+    onPlayAddon: (Long, String, String) -> Unit = { _, _, _ -> },
     openAddonReturn: Boolean = false,
     onAddonReturnConsumed: () -> Unit = {},
 ) {

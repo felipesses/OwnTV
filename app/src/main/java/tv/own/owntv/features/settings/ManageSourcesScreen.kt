@@ -69,7 +69,7 @@ import tv.own.owntv.ui.components.OwnTVSpinner
 
 /** List / add / re-sync / delete the active profile's IPTV sources. */
 @Composable
-fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnAdd: Boolean = false, startOnAddons: Boolean = false, onPlayAddon: (String, String) -> Unit = { _, _ -> }) {
+fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnAdd: Boolean = false, startOnAddons: Boolean = false, onPlayAddon: (Long, String, String) -> Unit = { _, _, _ -> }) {
     val vm: SettingsViewModel = koinViewModel()
     val allSources by vm.sources.collectAsStateWithLifecycle()
     // Online playlists first, then the home servers: the order the page shows its two groups in.

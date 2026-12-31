@@ -1401,12 +1401,12 @@ fun OwnTVShell(
                             onStartConsumed = { settingsStart = null },
                             openAddonReturn = openAddonReturn,
                             onAddonReturnConsumed = { openAddonReturn = false },
-                            onPlayAddon = { title, url ->
+                            onPlayAddon = { profileId, title, url ->
                                 openAddonReturn = true
                                 openFullscreen(MainSection.SETTINGS)
                                 liveVm.stopPreview()
                                 player.play(url, title = title, isLive = false,
-                                    contentKey = tv.own.owntv.features.addons.AddonClient.playbackKey(settingsRepo.activeProfileId.value, url))
+                                    contentKey = tv.own.owntv.features.addons.AddonClient.playbackKey(profileId, url))
                                 playerMode = PlayerMode.FULLSCREEN
                             },
 

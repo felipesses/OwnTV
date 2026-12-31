@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -59,10 +60,10 @@ private class AddonStore(context: Context, profile: Long) {
 }
 
 @Composable
-internal fun AddonScreen(onBack: () -> Unit, onPlay: (String, String) -> Unit, modifier: Modifier = Modifier) {
+internal fun AddonScreen(onBack: () -> Unit, onPlay: (Long, String, String) -> Unit, modifier: Modifier = Modifier) {
     val settings = koinInject<SettingsRepository>()
     val profiles = koinInject<ProfileDao>()
-    val active by settings.activeProfileId.collectAsStateWithLifecycle()
+    val active by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val allowedProfile by produceState<Pair<Long, Long>?>(null, active) {
         value = null
         val row = if (active >= 0L) profiles.getById(active) else null
@@ -83,7 +84,7 @@ internal fun AddonScreen(onBack: () -> Unit, onPlay: (String, String) -> Unit, m
 
 @Composable
 private fun AddonProfileScreen(profile: Long, settings: SettingsRepository, profiles: ProfileDao,
-                               onBack: () -> Unit, onPlay: (String, String) -> Unit, modifier: Modifier) {
+                               onBack: () -> Unit, onPlay: (Long, String, String) -> Unit, modifier: Modifier) {
     val context = LocalContext.current.applicationContext
     val store = remember(profile, context) { AddonStore(context, profile) }
     val client = remember { AddonClient() }
@@ -282,9 +283,9 @@ private fun AddonProfileScreen(profile: Long, settings: SettingsRepository, prof
                     modifier = if (index == 0) Modifier.focusRequester(first) else Modifier, onClick = {
                         load {
                             val url = withContext(Dispatchers.IO) { client.checkedPlaybackUrl(stream.url) }
-                            if (settings.activeProfileId.value != profile ||
-                                profiles.getById(profile)?.isKids != false) throw AddonException(AddonError.UNSUPPORTED)
-                            onPlay(streamTitle, url)
+                            if (profiles.getById(profile)?.isKids != false ||
+                                settings.activeProfileId.first() != profile) throw AddonException(AddonError.UNSUPPORTED)
+                            onPlay(profile, streamTitle, url)
                         }
                     })
             }
