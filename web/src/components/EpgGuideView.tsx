@@ -1,290 +1,60 @@
-import React, { useMemo, useState } from 'react';
-import { CalendarClock, Link2, Play, RefreshCw, Search, Tv } from 'lucide-react';
-import type { EpgDataset, LiveChannel } from '../types/iptv';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CalendarClock, ChevronLeft, ChevronRight, Link2, Play, RefreshCw, Search, Tv } from 'lucide-react';
+import type { EpgDataset, EpgProgramme, LiveChannel } from '../types/iptv';
 import { buildEpgIndex, getNowAndNext, resolveChannelEpgId } from '../services/iptv/epgBrasil';
+import { floorHalfHour, guideWindow, programmeProgress } from '../lib/uiLayout';
 
-interface EpgGuideViewProps {
-  channels: LiveChannel[];
-  epgDataset: EpgDataset | null;
-  epgLoading: boolean;
-  epgError: string | null;
-  manualOverrides: Record<string, string>;
-  onRefreshEpg: () => void;
-  onPlayChannel: (channel: LiveChannel) => void;
-  onAssignManualEpg: (channelKey: string, epgChannelId: string) => void;
-}
+interface EpgGuideViewProps {channels:LiveChannel[];epgDataset:EpgDataset|null;epgLoading:boolean;epgError:string|null;manualOverrides:Record<string,string>;onRefreshEpg:()=>void;onPlayChannel:(channel:LiveChannel)=>void;onAssignManualEpg:(channelKey:string,epgChannelId:string)=>void;}
+const STEP=30*60_000, WINDOW=6*STEP, BATCH=42;
+const fmtHour=(ms:number)=>new Date(ms).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const fmtDay=(ms:number)=>new Date(ms).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
+const programmeKey=(ch:string,p:EpgProgramme)=>`${ch}:${p.start}:${p.stop}:${p.title}`;
 
-function fmtHour(ms: number): string {
-  return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-}
-
-export const EpgGuideView: React.FC<EpgGuideViewProps> = ({
-  channels,
-  epgDataset,
-  epgLoading,
-  epgError,
-  manualOverrides,
-  onRefreshEpg,
-  onPlayChannel,
-  onAssignManualEpg,
-}) => {
-  const [query, setQuery] = useState('');
-  const [onlyMatched, setOnlyMatched] = useState(false);
-  const [linkingChannel, setLinkingChannel] = useState<LiveChannel | null>(null);
-  const [guideSearch, setGuideSearch] = useState('');
-
-  const epgIndex = useMemo(() => (epgDataset ? buildEpgIndex(epgDataset) : null), [epgDataset]);
-
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list: Array<{
-      channel: LiveChannel;
-      epgId: string | null;
-      now?: ReturnType<typeof getNowAndNext>['now'];
-      next?: ReturnType<typeof getNowAndNext>['next'];
-    }> = [];
-
-    for (const ch of channels) {
-      const epgId = epgIndex ? resolveChannelEpgId(ch, epgIndex, manualOverrides) : null;
-      if (onlyMatched && !epgId) continue;
-      const { now, next } = getNowAndNext(epgDataset, epgId);
-      if (q) {
-        const hay = `${ch.name} ${ch.category} ${now?.title || ''} ${next?.title || ''}`.toLowerCase();
-        if (!hay.includes(q)) continue;
-      }
-      list.push({ channel: ch, epgId, now, next });
-      if (list.length >= 120) break;
-    }
-    return list;
-  }, [channels, epgDataset, epgIndex, manualOverrides, onlyMatched, query]);
-
-  const filteredGuideChannels = useMemo(() => {
-    if (!epgDataset) return [];
-    const q = guideSearch.trim().toLowerCase();
-    return epgDataset.channels
-      .filter((c) => {
-        if (!epgDataset.programmesByChannel[c.id]?.length) return false;
-        if (!q) return true;
-        return c.id.toLowerCase().includes(q) || c.displayNames.some((d) => d.toLowerCase().includes(q));
-      })
-      .slice(0, 60);
-  }, [epgDataset, guideSearch]);
-
-  const matchedCount = useMemo(() => {
-    if (!epgIndex) return 0;
-    let count = 0;
-    for (const ch of channels) {
-      if (resolveChannelEpgId(ch, epgIndex, manualOverrides)) count++;
-    }
-    return count;
-  }, [channels, epgIndex, manualOverrides]);
-
-  return (
-    <div className="space-y-5">
-      <div className="stage-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <CalendarClock className="h-5 w-5 text-amber-400" />
-            <h2 className="font-display text-lg font-bold text-[#FFF6EE]">Guia de Programação (EPG Brasil)</h2>
-          </div>
-          <p className="mt-0.5 text-xs text-white/65">
-            {epgDataset
-              ? `${epgDataset.sourceLabel} · ${epgDataset.channels.length} canais na grade · ${matchedCount} canais da sua lista vinculados`
-              : 'Carregue o Guia EPG Brasil em 1 clique para ver o que está passando agora e a seguir.'}
-          </p>
-        </div>
-        <button
-          onClick={onRefreshEpg}
-          disabled={epgLoading}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-black transition hover:bg-amber-400 disabled:opacity-60"
-        >
-          <RefreshCw className={`h-4 w-4 ${epgLoading ? 'animate-spin' : ''}`} />
-          {epgLoading ? 'Atualizando guia...' : 'Atualizar EPG Brasil'}
-        </button>
-      </div>
-
-      {epgError && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
-          {epgError}
-        </div>
-      )}
-
-      {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar canal ou programa em exibição..."
-            className="w-full rounded-xl border border-white/10 bg-[#141824] py-2.5 pl-9 pr-4 text-sm text-white placeholder:text-white/40 outline-none focus:border-amber-400"
-          />
-        </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#141824] px-3.5 py-2.5 text-xs font-medium text-white/80">
-          <input
-            type="checkbox"
-            checked={onlyMatched}
-            onChange={(e) => setOnlyMatched(e.target.checked)}
-            className="accent-amber-500"
-          />
-          Mostrar apenas canais com guia
-        </label>
-      </div>
-
-      {channels.length === 0 ? (
-        <div className="stage-card rounded-2xl p-8 text-center">
-          <Tv className="mx-auto mb-3 h-10 w-10 text-white/30" />
-          <h3 className="font-display text-base font-bold text-white">Nenhum canal carregado</h3>
-          <p className="mt-1 text-sm text-white/60">
-            Adicione uma fonte Xtream Codes ou lista M3U na aba Fontes para visualizar a programação dos seus canais.
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-3">
-          {rows.map(({ channel, epgId, now, next }) => {
-            const pct =
-              now && now.stop > now.start
-                ? Math.min(100, Math.max(0, ((Date.now() - now.start) / (now.stop - now.start)) * 100))
-                : 0;
-            return (
-              <div
-                key={channel.key}
-                className="stage-card flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  {channel.logo ? (
-                    <img
-                      src={channel.logo}
-                      alt={channel.name}
-                      loading="lazy"
-                      className="h-12 w-12 shrink-0 rounded-xl bg-white/5 object-contain p-1.5"
-                    />
-                  ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/5 text-amber-400">
-                      <Tv className="h-5 w-5" />
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="truncate font-semibold text-[#FFF6EE]">{channel.name}</h3>
-                      <span className="rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-white/55">
-                        {channel.category}
-                      </span>
-                      {epgId && (
-                        <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                          Guia: {epgId}
-                        </span>
-                      )}
-                    </div>
-
-                    {now ? (
-                      <div className="mt-1.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate font-semibold text-amber-300">
-                            {fmtHour(now.start)} – {fmtHour(now.stop)} · {now.title}
-                          </span>
-                          {now.rating && (
-                            <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold">
-                              {now.rating}
-                            </span>
-                          )}
-                        </div>
-                        {now.desc && (
-                          <p className="mt-0.5 line-clamp-1 text-xs text-white/60">{now.desc}</p>
-                        )}
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                          <div className="h-full rounded-full bg-amber-400" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="mt-1 text-xs text-white/45">
-                        Sem programação vinculada no momento.
-                      </p>
-                    )}
-
-                    {next && (
-                      <p className="mt-1.5 truncate text-xs text-white/55">
-                        A seguir ({fmtHour(next.start)}): <span className="text-white/80">{next.title}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {epgDataset && (
-                    <button
-                      onClick={() => {
-                        setLinkingChannel(channel);
-                        setGuideSearch(channel.name.split(' ')[0] || '');
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 hover:border-amber-400/50 hover:text-white"
-                      title="Atribuir canal do Guia manualmente"
-                    >
-                      <Link2 className="h-3.5 w-3.5" />
-                      Atribuir EPG
-                    </button>
-                  )}
-                  <button
-                    onClick={() => onPlayChannel(channel)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500 hover:text-black"
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                    Assistir
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Modal para atribuição manual de canal EPG */}
-      {linkingChannel && epgDataset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="stage-glass w-full max-w-lg rounded-2xl p-5 shadow-2xl">
-            <h3 className="font-display text-base font-bold text-white">
-              Atribuir EPG para: {linkingChannel.name}
-            </h3>
-            <p className="mt-1 text-xs text-white/60">
-              Escolha o canal correspondente na grade brasileira (EPG-Scrapper-BR).
-            </p>
-            <input
-              type="search"
-              value={guideSearch}
-              onChange={(e) => setGuideSearch(e.target.value)}
-              placeholder="Pesquisar canal no Guia Brasil..."
-              className="mt-3 w-full rounded-xl border border-white/15 bg-[#0D1018] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400"
-            />
-            <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1">
-              {filteredGuideChannels.map((gc) => (
-                <button
-                  key={gc.id}
-                  onClick={() => {
-                    onAssignManualEpg(linkingChannel.key, gc.id);
-                    setLinkingChannel(null);
-                  }}
-                  className="flex w-full items-center justify-between rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-left text-sm text-white hover:border-amber-400/50 hover:bg-amber-500/15"
-                >
-                  <span className="truncate font-medium">{gc.id}</span>
-                  <span className="text-xs text-white/50">
-                    {epgDataset.programmesByChannel[gc.id]?.length || 0} programas
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="mt-4 flex justify-end">
-              <button
-                onClick={() => setLinkingChannel(null)}
-                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-white/80 hover:text-white"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+export const EpgGuideView: React.FC<EpgGuideViewProps> = ({channels,epgDataset,epgLoading,epgError,manualOverrides,onRefreshEpg,onPlayChannel,onAssignManualEpg}) => {
+  const [nowMs,setNowMs]=useState(Date.now());
+  const [start,setStart]=useState(()=>floorHalfHour(Date.now()));
+  const [query,setQuery]=useState('');
+  const [category,setCategory]=useState('Todas');
+  const [onlyMatched,setOnlyMatched]=useState(false);
+  const [limit,setLimit]=useState(BATCH);
+  const [selected,setSelected]=useState<{channelKey:string;key?:string}|null>(null);
+  const [linkingChannel,setLinkingChannel]=useState<LiveChannel|null>(null);
+  const [guideSearch,setGuideSearch]=useState('');
+  const end=start+WINDOW;
+  useEffect(()=>{const t=window.setInterval(()=>setNowMs(Date.now()),30_000);return()=>window.clearInterval(t);},[]);
+  const epgIndex=useMemo(()=>epgDataset?buildEpgIndex(epgDataset):null,[epgDataset]);
+  const categories=useMemo(()=>['Todas',...new Set(channels.map(c=>c.category).filter(c=>c!=='Todas'))],[channels]);
+  const mapped=useMemo(()=>channels.map(channel=>({channel,epgId:epgIndex?resolveChannelEpgId(channel,epgIndex,manualOverrides):null})),[channels,epgIndex,manualOverrides]);
+  const matchedCount=useMemo(()=>mapped.reduce((n,row)=>n+(row.epgId?1:0),0),[mapped]);
+  const matching=useMemo(()=>{
+    const q=query.trim().toLocaleLowerCase('pt-BR');
+    return mapped.filter(({channel,epgId})=>{
+      if(category!=='Todas'&&channel.category!==category)return false;
+      if(onlyMatched&&!epgId)return false;
+      if(!q||`${channel.name} ${channel.category}`.toLocaleLowerCase('pt-BR').includes(q))return true;
+      return (epgId&&epgDataset?.programmesByChannel[epgId]||[]).some(p=>p.start<end&&p.stop>start&&p.title.toLocaleLowerCase('pt-BR').includes(q));
+    });
+  },[mapped,category,onlyMatched,query,epgDataset,start,end]);
+  const displayed=useMemo(()=>matching.slice(0,limit).map(row=>({...row,blocks:guideWindow((row.epgId&&epgDataset?.programmesByChannel[row.epgId])||[],start,end)})),[matching,limit,epgDataset,start,end]);
+  const current=displayed.find(row=>row.channel.key===selected?.channelKey)||displayed[0];
+  const currentProgramme=current?.blocks.find(b=>programmeKey(current.channel.key,b.programme)===selected?.key)?.programme || (current?getNowAndNext(epgDataset,current.epgId,Math.max(start,Math.min(nowMs,end-1))).now:undefined) || current?.blocks[0]?.programme;
+  const guideChannels=useMemo(()=>{
+    if(!epgDataset)return [];
+    const q=guideSearch.trim().toLocaleLowerCase('pt-BR');
+    return epgDataset.channels.filter(c=>epgDataset.programmesByChannel[c.id]?.length&&(!q||c.id.toLocaleLowerCase('pt-BR').includes(q)||c.displayNames.some(n=>n.toLocaleLowerCase('pt-BR').includes(q)))).slice(0,120);
+  },[epgDataset,guideSearch]);
+  const nowPosition=nowMs>=start&&nowMs<end?(nowMs-start)/WINDOW*100:null;
+  const jumpNow=()=>{setStart(floorHalfHour(Date.now()));setSelected(null);};
+  const changeWindow=(offset:number)=>{setStart(v=>v+offset);setSelected(null);};
+  const changeFilter=()=>{setLimit(BATCH);setSelected(null);};
+  return <section className="epg-page" aria-label="Guia de programação">
+    <div className="guide-title"><div><p className="eyebrow">Guia EPG Brasil</p><h1>Guia de programação</h1><p className="muted-text">{epgDataset?`${matchedCount} canais da sua lista vinculados · ${epgDataset.channels.length} na grade brasileira`:'Atualize o EPG Brasil para ver a programação.'}</p></div><button className="cinema-primary" onClick={onRefreshEpg} disabled={epgLoading}><RefreshCw className={epgLoading?'animate-spin':''} size={18}/>{epgLoading?'Atualizando…':'Atualizar EPG'}</button></div>
+    {epgError&&<p role="alert" className="guide-error">{epgError}</p>}
+    {current&&<div className="guide-details"><div className="guide-art">{current.channel.logo?<img src={current.channel.logo} alt=""/>:<Tv size={50}/>}<span>{current.channel.name}</span></div><div className="guide-detail-info"><p className="eyebrow">{currentProgramme&&currentProgramme.start<=nowMs&&currentProgramme.stop>nowMs?'Agora no ar':'Programação'}</p><h2>{currentProgramme?.title||current.channel.name}</h2>{currentProgramme&&<><p>{fmtHour(currentProgramme.start)} – {fmtHour(currentProgramme.stop)} {currentProgramme.rating?`· ${currentProgramme.rating}`:''}</p>{currentProgramme.start<=nowMs&&currentProgramme.stop>nowMs&&<div className="programme-progress"><span style={{width:`${programmeProgress(currentProgramme,nowMs)}%`}}/></div>}<p className="programme-description">{currentProgramme.desc||currentProgramme.subTitle||''}</p></>}{!currentProgramme&&<p className="muted-text">Sem programação disponível neste horário.</p>}<div className="guide-detail-actions"><button className="cinema-primary" onClick={()=>onPlayChannel(current.channel)}><Play size={17} fill="currentColor"/> Assistir canal ao vivo</button>{epgDataset&&<button className="cinema-secondary" onClick={()=>{setLinkingChannel(current.channel);setGuideSearch(current.channel.name.split(' ')[0]||'')}}><Link2 size={17}/> Vincular EPG</button>}</div></div></div>}
+    <div className="guide-toolbar"><label className="nexus-search"><Search size={18}/><input aria-label="Buscar no guia" type="search" placeholder="Buscar canal ou programa" value={query} onChange={e=>{setQuery(e.target.value);changeFilter()}}/></label><label className="guide-select"><span>Categoria</span><select value={category} onChange={e=>{setCategory(e.target.value);changeFilter()}}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label className="guide-match"><input type="checkbox" checked={onlyMatched} onChange={e=>{setOnlyMatched(e.target.checked);changeFilter()}}/> Apenas com guia</label></div>
+    <div className="guide-period"><button className="cinema-secondary" aria-label="Dia anterior" onClick={()=>changeWindow(-24*60*60_000)}><ChevronLeft size={18}/> Dia</button><button className="cinema-secondary" aria-label="Horário anterior" onClick={()=>changeWindow(-WINDOW)}><ChevronLeft size={18}/></button><strong>{fmtDay(start)} · {fmtHour(start)}</strong><button className="cinema-primary" onClick={jumpNow}>Agora</button><button className="cinema-secondary" aria-label="Próximo horário" onClick={()=>changeWindow(WINDOW)}><ChevronRight size={18}/></button><button className="cinema-secondary" aria-label="Próximo dia" onClick={()=>changeWindow(24*60*60_000)}>Dia <ChevronRight size={18}/></button></div>
+    {!displayed.length ? <div className="ui-empty"><CalendarClock size={36}/><h2>{channels.length?'Nenhum canal encontrado':'Nenhum canal carregado'}</h2><p>{channels.length?'Ajuste os filtros para mostrar a programação.':'Adicione uma fonte IPTV para explorar o guia.'}</p></div> : <div className="guide-scroll" role="region" aria-label="Grade de horários, deslize para ver mais" tabIndex={0}><div className="guide-grid"><div className="guide-row guide-header"><div className="guide-channel">Canal</div><div className="guide-time-axis">{Array.from({length:6},(_,i)=><span key={i} style={{left:`${i/6*100}%`}}>{fmtHour(start+i*STEP)}</span>)}{nowPosition!==null&&<b className="guide-now-label" style={{left:`${nowPosition}%`}}>{fmtHour(nowMs)}</b>}</div></div>{displayed.map(row=><div className="guide-row" key={row.channel.key}><button className={`guide-channel guide-channel-button ${current?.channel.key===row.channel.key?'guide-selected':''}`} onClick={()=>setSelected({channelKey:row.channel.key})} aria-label={`Ver programação de ${row.channel.name}`}>{row.channel.logo?<img src={row.channel.logo} alt="" loading="lazy"/>:<Tv size={23}/>}<span>{row.channel.name}</span></button><div className="guide-track">{!row.blocks.length?<span className="guide-no-programme">Sem programação neste horário</span>:row.blocks.map(({programme,left,width},i)=>{const key=programmeKey(row.channel.key,programme);const isSelected=current?.channel.key===row.channel.key&&currentProgramme===programme;return <button key={`${key}:${i}`} title={`${programme.title} · ${fmtHour(programme.start)} – ${fmtHour(programme.stop)}`} className={`guide-programme ${isSelected?'guide-selected':''} ${programme.start<=nowMs&&programme.stop>nowMs?'guide-on-air':''}`} style={{left:`${left}%`,width:`${width}%`}} onClick={()=>setSelected({channelKey:row.channel.key,key})}><strong>{programme.title}</strong><small>{fmtHour(programme.start)} – {fmtHour(programme.stop)}</small></button>})}{nowPosition!==null&&<span className="guide-now-line" style={{left:`${nowPosition}%`}}/>}</div></div>)}</div></div>}
+    {matching.length>limit&&<button className="cinema-secondary load-more" onClick={()=>setLimit(v=>v+BATCH)}>Mostrar mais {matching.length-limit} canais</button>}
+    {linkingChannel&&epgDataset&&<div className="cinema-dialog-backdrop" role="presentation"><section className="guide-link-dialog" role="dialog" aria-modal="true" aria-label={`Atribuir EPG para ${linkingChannel.name}`}><h2>Atribuir EPG para: {linkingChannel.name}</h2><p className="muted-text">Escolha o canal correspondente na grade brasileira.</p><label className="nexus-search"><Search size={17}/><input autoFocus aria-label="Pesquisar canal no Guia Brasil" value={guideSearch} onChange={e=>setGuideSearch(e.target.value)} placeholder="Pesquisar canal"/></label><div className="guide-link-list">{guideChannels.map(gc=><button key={gc.id} onClick={()=>{onAssignManualEpg(linkingChannel.key,gc.id);setLinkingChannel(null)}}><strong>{gc.displayNames[0]||gc.id}</strong><span>{epgDataset.programmesByChannel[gc.id]?.length||0} programas</span></button>)}{guideChannels.length===0&&<p>Nenhum canal correspondente.</p>}</div><button className="cinema-secondary" onClick={()=>setLinkingChannel(null)}>Cancelar</button></section></div>}
+  </section>;
 };
