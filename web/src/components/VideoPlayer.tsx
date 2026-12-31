@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { EpgProgramme, PlayableItem } from '../types/iptv';
+import { nextRecovery, samplePlayback, type WatchdogState } from '../lib/playbackRecovery';
 
 interface VideoPlayerProps {
   item: PlayableItem;
@@ -151,7 +152,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const [useProxy, setUseProxy] = useState(true);
   const [enginePreference, setEnginePreference] = useState<EnginePreference>('auto');
-  const [attemptIndex, setAttemptIndex] = useState(0);
+  const [recovery, setRecovery] = useState({ scope: '', index: 0, retries: 0 });
   const [engineUsed, setEngineUsed] = useState<EngineMode>('hls');
   const [statusLabel, setStatusLabel] = useState('HLS');
   const [loading, setLoading] = useState(true);
@@ -161,18 +162,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [qualityLevels, setQualityLevels] = useState<Array<{ index: number; label: string }>>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const scope = JSON.stringify([item.key, item.streamUrl, item.fallbackUrl, item.section, useProxy, enginePreference, reloadNonce]);
+  const attemptIndex = recovery.scope === scope ? recovery.index : 0;
+  const retryCount = recovery.scope === scope ? recovery.retries : 0;
+  const vodResume = useRef({ key: '', position: 0 });
+  const playbackIntent = useRef({ scope: '', play: true });
 
   const attempts = useMemo(
     () => buildPlaybackAttempts(item, useProxy, enginePreference),
-    [item, useProxy, enginePreference]
+    [item.streamUrl, item.fallbackUrl, item.section, useProxy, enginePreference]
   );
 
   const currentAttempt = attempts[Math.min(attemptIndex, Math.max(0, attempts.length - 1))];
-
-  useEffect(() => {
-    setAttemptIndex(0);
-    setErrorMsg(null);
-  }, [item.key, useProxy, enginePreference, reloadNonce]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -181,6 +182,40 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     let cancelled = false;
     let advanced = false;
     let mediaRecoveryCount = 0;
+    let recoveryTimer: number | null = null;
+    let pendingFailure: string | null = null;
+    let playbackRequested = false;
+    if (playbackIntent.current.scope !== scope) playbackIntent.current = { scope, play: true };
+    const mediaKey = JSON.stringify([item.key, item.streamUrl]);
+    if (vodResume.current.key !== mediaKey) vodResume.current = { key: mediaKey, position: item.startAtSec || 0 };
+    let restoringVod = item.section !== 'live' && vodResume.current.position > 0;
+    let lastKnownPosition = vodResume.current.position;
+    let watchdog: WatchdogState = { position: 0, lastProgressAt: performance.now(), hasStarted: false };
+    const resetWatchdog = () => { watchdog = { ...watchdog, position: video.currentTime, lastProgressAt: performance.now() }; };
+    const rememberPosition = () => {
+      if (item.section !== 'live' && !restoringVod && Number.isFinite(video.currentTime)) {
+        lastKnownPosition = video.currentTime;
+        vodResume.current.position = lastKnownPosition;
+      }
+    };
+    const restorePosition = () => {
+      if (!restoringVod) return;
+      try {
+        video.currentTime = Number.isFinite(video.duration) ? Math.min(lastKnownPosition, Math.max(0, video.duration - 0.1)) : lastKnownPosition;
+        restoringVod = false;
+        resetWatchdog();
+      } catch { /* Retry when metadata is available. */ }
+    };
+    const requestPlayback = () => {
+      if (!playbackIntent.current.play || cancelled) return;
+      playbackRequested = true;
+      video.play().catch((err: unknown) => {
+        if (!cancelled && err instanceof DOMException && err.name === 'NotAllowedError') {
+          playbackIntent.current.play = false;
+          setLoading(false);
+        }
+      });
+    };
 
     const cleanup = () => {
       if (hlsRef.current) {
@@ -208,17 +243,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     };
 
     const advanceOrFail = (reason: string) => {
-      if (cancelled || advanced) return;
-      advanced = true;
-      if (attemptIndex + 1 < attempts.length) {
-        setAttemptIndex((idx) => idx + 1);
+      if (cancelled || advanced || recoveryTimer !== null) return;
+      pendingFailure = reason;
+      if (!playbackIntent.current.play || video.seeking || video.ended) return;
+      const next = nextRecovery(attemptIndex, retryCount, attempts.length);
+      if (next.kind === 'fail') {
+        advanced = true;
+        pendingFailure = null;
+        setLoading(false);
+        setErrorMsg(reason);
         return;
       }
-      setLoading(false);
-      setErrorMsg(reason);
+      setLoading(true);
+      setStatusLabel(`${currentAttempt.label} · ${next.kind === 'retry' ? 'reconectando' : 'alternando motor'}`);
+      recoveryTimer = window.setTimeout(() => {
+        recoveryTimer = null;
+        if (cancelled || advanced || !playbackIntent.current.play || video.seeking || video.ended) return;
+        advanced = true;
+        setRecovery({ scope, index: next.attemptIndex, retries: next.retryCount });
+      }, next.delayMs);
     };
 
-    cleanup();
     setLoading(true);
     setErrorMsg(null);
     setQualityLevels([]);
@@ -256,10 +301,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           );
         });
         player.load();
-        const playPromise = player.play();
-        if (playPromise && typeof (playPromise as Promise<void>).catch === 'function') {
-          (playPromise as Promise<void>).catch(() => {});
-        }
+        requestPlayback();
       } else if (activeEngine === 'hls' && Hls.isSupported()) {
         const hls = new Hls({
           enableWorker: true,
@@ -292,10 +334,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             label: lvl.height ? `${lvl.height}p` : `${Math.round(lvl.bitrate / 1000)} kbps`,
           }));
           setQualityLevels(levels);
-          if (item.startAtSec && item.startAtSec > 5 && item.section !== 'live') {
-            video.currentTime = item.startAtSec;
-          }
-          video.play().catch(() => {});
+          restorePosition();
+          requestPlayback();
         });
 
         hls.on(Hls.Events.ERROR, (_evt, data) => {
@@ -312,12 +352,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         });
       } else {
         video.src = playUrl;
-        video.onloadedmetadata = () => {
-          if (item.startAtSec && item.startAtSec > 5 && item.section !== 'live') {
-            video.currentTime = item.startAtSec;
-          }
-        };
-        video.play().catch(() => {});
+        requestPlayback();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao iniciar reprodutor.';
@@ -333,12 +368,52 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     };
     const onReady = () => {
       clearWaitingTimer();
-      if (!cancelled) setLoading(false);
+      if (!cancelled && !advanced) setLoading(false);
     };
+    const clearRecoveryTimer = () => {
+      if (recoveryTimer !== null) window.clearTimeout(recoveryTimer);
+      recoveryTimer = null;
+    };
+    const observe = () => {
+      const result = samplePlayback(watchdog, { now: performance.now(), position: video.currentTime, wantsPlayback: playbackIntent.current.play, seeking: video.seeking, ended: video.ended });
+      if (result.state.hasStarted && result.state.lastProgressAt !== watchdog.lastProgressAt && !video.seeking && playbackIntent.current.play && !video.ended) {
+        clearRecoveryTimer();
+        pendingFailure = null;
+        setStatusLabel(currentAttempt.label);
+        onReady();
+      }
+      watchdog = result.state;
+      return result.stalled;
+    };
+    const onTimeUpdate = () => { rememberPosition(); observe(); };
+    const onPlay = () => {
+      playbackRequested = true;
+      playbackIntent.current.play = true;
+      resetWatchdog();
+      if (pendingFailure) advanceOrFail(pendingFailure);
+    };
+    const onPause = () => {
+      // Ignore a queued pause from the previous engine or before the new engine requests play.
+      if (!playbackRequested || !video.paused || video.error || video.ended) return;
+      playbackIntent.current.play = false;
+      clearRecoveryTimer();
+      clearWaitingTimer();
+      setLoading(false);
+      resetWatchdog();
+    };
+    const onSeeking = () => { clearRecoveryTimer(); if (pendingFailure === 'A transmissão ficou sem avançar.') pendingFailure = null; resetWatchdog(); };
+    const onSeeked = () => { rememberPosition(); resetWatchdog(); if (pendingFailure) advanceOrFail(pendingFailure); };
+    const onEnded = () => { clearRecoveryTimer(); pendingFailure = null; onReady(); };
+    const watchdogTimer = window.setInterval(() => {
+      if (cancelled || advanced) return;
+      // On background tabs browser timers may be suspended; don't recover on that basis.
+      if (document.hidden) { resetWatchdog(); return; }
+      if (observe()) advanceOrFail('A transmissão ficou sem avançar.');
+    }, 1000);
     const onWaiting = () => {
       clearWaitingTimer();
       waitingTimer = window.setTimeout(() => {
-        if (!cancelled) setLoading(true);
+        if (!cancelled && playbackIntent.current.play) setLoading(true);
       }, 450);
     };
     const onError = () => {
@@ -347,23 +422,39 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       }
     };
 
+    document.addEventListener('visibilitychange', resetWatchdog);
     video.addEventListener('playing', onReady);
     video.addEventListener('canplay', onReady);
-    video.addEventListener('timeupdate', onReady);
+    video.addEventListener('timeupdate', onTimeUpdate);
+    video.addEventListener('loadedmetadata', restorePosition);
+    video.addEventListener('play', onPlay);
+    video.addEventListener('pause', onPause);
+    video.addEventListener('seeking', onSeeking);
+    video.addEventListener('seeked', onSeeked);
+    video.addEventListener('ended', onEnded);
     video.addEventListener('waiting', onWaiting);
     video.addEventListener('error', onError);
 
     return () => {
       cancelled = true;
       clearWaitingTimer();
+      document.removeEventListener('visibilitychange', resetWatchdog);
       video.removeEventListener('playing', onReady);
       video.removeEventListener('canplay', onReady);
-      video.removeEventListener('timeupdate', onReady);
+      video.removeEventListener('timeupdate', onTimeUpdate);
+      video.removeEventListener('loadedmetadata', restorePosition);
+      video.removeEventListener('play', onPlay);
+      video.removeEventListener('pause', onPause);
+      video.removeEventListener('seeking', onSeeking);
+      video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('ended', onEnded);
+      clearRecoveryTimer();
+      window.clearInterval(watchdogTimer);
       video.removeEventListener('waiting', onWaiting);
       video.removeEventListener('error', onError);
       cleanup();
     };
-  }, [currentAttempt, attemptIndex, attempts.length, item.key, item.section, item.startAtSec, reloadNonce]);
+  }, [currentAttempt, attemptIndex, retryCount, attempts.length, scope]);
 
   // Salva progresso periodicamente (a cada 12s)
   useEffect(() => {
@@ -558,7 +649,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           ref={videoRef}
           controls
           playsInline
-          autoPlay
           className="h-full max-h-full w-full object-contain"
         />
 
