@@ -1,0 +1,25 @@
+<resources>
+    <string name="addon_title">Add-ons</string>
+    <string name="addon_source_note">Manually add a Stremio-compatible catalog</string>
+    <string name="addon_notice_title">Use add-ons you trust and are authorized to access</string>
+    <string name="addon_notice_body">NexusTV provides no add-ons or content. Use a HTTPS manifest ending in manifest.json. Only direct playable HTTP(S) media is supported; torrent links and external player integrations are not supported. Installed add-ons are stored on this device for this profile.</string>
+    <string name="addon_manifest">Manifest HTTPS URL</string>
+    <string name="addon_install">Install add-on</string>
+    <string name="addon_remove">Remove</string>
+    <string name="addon_remove_named">Remove %1$s</string>
+    <string name="addon_play">Play</string>
+    <string name="addon_stream_number">Stream %1$d</string>
+    <string name="addon_loading">Loading…</string>
+    <string name="addon_invalid">Invalid manifest or response. Check the address and add-on format.</string>
+    <string name="addon_network_error">Could not connect. Verify the address, connection and add-on service.</string>
+    <string name="addon_configuration_required">This add-on requires configuration. Configure it with its provider and use the resulting HTTPS manifest.</string>
+    <string name="addon_unsupported">This add-on does not offer supported movie or series catalogs and direct streams.</string>
+    <string name="addon_unavailable_profile">Add-ons are available only for an active adult profile.</string>
+    <string name="addon_empty_catalog">No supported items in this catalog.</string>
+    <string name="addon_no_videos">No supported videos or episodes for this item.</string>
+    <string name="addon_no_streams">No supported direct streams available.</string>
+    <string name="addon_search">Search</string>
+    <string name="addon_previous_page">Previous page</string>
+    <string name="addon_next_page">Next page</string>
+    <string name="addon_unsupported_filters">This catalog requires filters that are not supported.</string>
+</resources>

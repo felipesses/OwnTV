@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Clapperboard, Film, Heart, Play, Plus, Radio, Tv, Search } from 'lucide-react';
+import { ArrowRight, Clapperboard, Film, Heart, Play, Plus, Radio, Tv, Search, Layers } from 'lucide-react';
 import type { FavoriteItem, LiveChannel, SeriesItem, VodMovie, WatchProgress } from '../types/iptv';
 import { formatMinutes, progressPercent } from '../lib/uiLayout';
 
 interface Props {
   movies: VodMovie[]; series: SeriesItem[]; channels: LiveChannel[];
   recent: WatchProgress[]; favorites: FavoriteItem[]; query: string;
-  onAddSource: () => void; onGuide: () => void; onBrowse: (section: 'movies' | 'series' | 'live' | 'favorites') => void;
+  onAddSource: () => void; onGuide: () => void; onBrowse: (section: 'movies' | 'series' | 'live' | 'favorites' | 'addons') => void;
   onMovie: (movie: VodMovie) => void; onMovieDetails: (movie: VodMovie) => void;
   onSeries: (series: SeriesItem) => void; onChannel: (channel: LiveChannel) => void;
   onResume: (item: WatchProgress) => void; onFavorite: (item: FavoriteItem) => void;
@@ -54,6 +54,7 @@ export default function CinematicHome(p: Props) {
     {movies.length > 0 && <Rail title={q?'Filmes encontrados':'Filmes da sua biblioteca'} onMore={()=>p.onBrowse('movies')}>{movies.slice(0,20).map(m => <button key={m.key} className="media-tile poster-tile" onClick={()=>p.onMovieDetails(m)}><div className="tile-art"><Art src={m.poster} title={m.name}/>{m.rating&&<span className="tile-badge">★ {m.rating}</span>}</div><strong>{m.name}</strong><span>{m.year || m.category}</span></button>)}</Rail>}
     {series.length > 0 && <Rail title={q?'Séries encontradas':'Séries da sua biblioteca'} onMore={()=>p.onBrowse('series')}>{series.slice(0,20).map(s => <button key={s.key} className="media-tile poster-tile" onClick={()=>p.onSeries(s)}><div className="tile-art"><Art src={s.poster} title={s.name}/>{s.rating&&<span className="tile-badge">★ {s.rating}</span>}</div><strong>{s.name}</strong><span>{s.releaseDate?.slice(0,4)||s.category}</span></button>)}</Rail>}
     {q && !movies.length && !series.length && !channels.length && <div className="ui-empty"><Search size={36}/><h2>Nenhum resultado</h2><p>Tente outro nome ou categoria.</p></div>}
+    {!q && <section className="cinema-rail"><div className="rail-heading"><h2>Catálogos de add-ons</h2><button className="rail-more" onClick={()=>p.onBrowse('addons')}><span>Explorar add-ons</span><ArrowRight size={19}/></button></div><button className="cinema-secondary" onClick={()=>p.onBrowse('addons')}><Layers size={20}/> Fontes e catálogos de add-ons</button></section>}
     {!q && !hasContent && <section className="home-empty-actions"><button onClick={()=>p.onBrowse('live')}><Radio/><span>TV ao vivo</span></button><button onClick={()=>p.onBrowse('movies')}><Film/><span>Filmes</span></button><button onClick={()=>p.onBrowse('series')}><Clapperboard/><span>Séries</span></button><button onClick={()=>p.onBrowse('favorites')}><Heart/><span>Favoritos</span></button></section>}
   </div>;
 }

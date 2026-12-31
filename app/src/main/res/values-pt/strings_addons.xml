@@ -1,0 +1,25 @@
+<resources>
+    <string name="addon_title">Add-ons</string>
+    <string name="addon_source_note">Adicione manualmente um catálogo compatível com Stremio</string>
+    <string name="addon_notice_title">Use add-ons confiáveis aos quais você tem acesso autorizado</string>
+    <string name="addon_notice_body">O NexusTV não oferece add-ons nem conteúdo. Use um manifesto HTTPS terminado em manifest.json. Apenas mídias diretas HTTP(S) são compatíveis; torrents e integrações com reprodutores externos não são aceitos. Os add-ons instalados ficam neste dispositivo, neste perfil.</string>
+    <string name="addon_manifest">URL HTTPS do manifesto</string>
+    <string name="addon_install">Instalar add-on</string>
+    <string name="addon_remove">Remover</string>
+    <string name="addon_remove_named">Remover %1$s</string>
+    <string name="addon_play">Reproduzir</string>
+    <string name="addon_stream_number">Transmissão %1$d</string>
+    <string name="addon_loading">Carregando…</string>
+    <string name="addon_invalid">Manifesto ou resposta inválida. Confira o endereço e formato do add-on.</string>
+    <string name="addon_network_error">Não foi possível conectar. Confira o endereço, a conexão e o serviço do add-on.</string>
+    <string name="addon_configuration_required">Este add-on exige configuração. Configure-o com o provedor e use o manifesto HTTPS resultante.</string>
+    <string name="addon_unsupported">Este add-on não oferece catálogos de filmes ou séries e transmissões diretas compatíveis.</string>
+    <string name="addon_unavailable_profile">Add-ons estão disponíveis apenas para um perfil adulto ativo.</string>
+    <string name="addon_empty_catalog">Nenhum item compatível neste catálogo.</string>
+    <string name="addon_no_videos">Nenhum vídeo ou episódio compatível neste item.</string>
+    <string name="addon_no_streams">Nenhuma transmissão direta compatível disponível.</string>
+    <string name="addon_search">Pesquisar</string>
+    <string name="addon_previous_page">Página anterior</string>
+    <string name="addon_next_page">Próxima página</string>
+    <string name="addon_unsupported_filters">Este catálogo exige filtros incompatíveis.</string>
+</resources>

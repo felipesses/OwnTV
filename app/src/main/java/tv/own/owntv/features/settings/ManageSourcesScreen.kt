@@ -69,7 +69,7 @@ import tv.own.owntv.ui.components.OwnTVSpinner
 
 /** List / add / re-sync / delete the active profile's IPTV sources. */
 @Composable
-fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnAdd: Boolean = false) {
+fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnAdd: Boolean = false, startOnAddons: Boolean = false, onPlayAddon: (Long, String, String) -> Unit = { _, _, _ -> }) {
     val vm: SettingsViewModel = koinViewModel()
     val allSources by vm.sources.collectAsStateWithLifecycle()
     // Online playlists first, then the home servers: the order the page shows its two groups in.
@@ -89,6 +89,7 @@ fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, start
     val defaultPlaylistName = stringResource(R.string.setup_name_default_playlist)
     val defaultPortalName = stringResource(R.string.setup_default_portal)
 
+    var showAddons by remember { mutableStateOf(startOnAddons) }
     var showAdd by remember { mutableStateOf(startOnAdd) }
     // Within "Add source": null = the Remote|Manual chooser, else the chosen path.
     var addMode by remember { mutableStateOf<AddMode?>(null) }
@@ -114,8 +115,8 @@ fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, start
     // Whenever the list view is showing (no add form / edit form / delete dialog on top), restore
     // focus inside the list — not on "Add Source" as before, which is what pushed focus out of the
     // menu. contextId/contextFocus decide the specific row; firstRowFocus is the empty-list fallback.
-    LaunchedEffect(showAdd, editingSource, confirmDelete) {
-        if (showAdd || editingSource != null || confirmDelete != null) return@LaunchedEffect
+    LaunchedEffect(showAdd, showAddons, editingSource, confirmDelete) {
+        if (showAddons || showAdd || editingSource != null || confirmDelete != null) return@LaunchedEffect
         kotlinx.coroutines.delay(120)
         val targetId = contextId
         if (targetId != null && sources.any { it.id == targetId }) {
@@ -155,13 +156,18 @@ fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, start
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !showAddons) {
         when {
             showAdd -> { showAdd = false; addMode = null; vm.stopRemoteListener(); vm.cancelImport() }
             editingSource != null && editRemote -> { vm.stopRemoteListener(); editRemote = false }
             editingSource != null -> { editingSource = null; vm.consumeRemotePayload() }
             else -> onBack()
         }
+    }
+
+    if (showAddons) {
+        tv.own.owntv.features.addons.AddonScreen(onBack = { showAddons = false }, onPlay = onPlayAddon, modifier = modifier)
+        return
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -327,6 +333,13 @@ fun ManageSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, start
                     )
                 },
             ) {
+                StageSettingRow(
+                    icon = OwnTVIcon.PLAYLIST,
+                    title = stringResource(R.string.addon_title),
+                    desc = stringResource(R.string.addon_source_note),
+                    value = SettingValue.Opens(null),
+                    onClick = { showAddons = true },
+                )
                 if (sources.isEmpty() && webdav.isEmpty()) StageSettingsNote(stringResource(R.string.settings_sources_empty), null)
                 val homeLabel = stringResource(R.string.settings_sources_home).uppercase(locale)
                 sources.forEachIndexed { index, source ->

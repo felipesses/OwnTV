@@ -40,6 +40,14 @@ https://github.com/felipesses/OwnTV/releases/latest/download/NexusTV-Mobile.apk
 
 ---
 
+### 🧩 Add-ons compatíveis com o protocolo Stremio
+
+- **Web:** abra **Add-ons** no menu principal, ou **Mais → Fontes / Add-ons**. Cole a URL HTTPS do arquivo `manifest.json`, confirme que você confia na fonte e instale. Abra um catálogo de filmes ou séries, escolha um título/episódio e uma opção de reprodução direta.
+- **Android TV:** abra **Configurações → Fontes e guia → Playlists → Add-ons**. Cole o manifesto HTTPS e selecione seu catálogo e reprodução com o controle remoto.
+- As fontes adicionadas ficam no dispositivo e separadas por perfil. URLs de configuração não são sincronizadas com a nuvem pelo recurso de add-ons.
+- Só são compatíveis opções diretas HTTP(S) que o player já consiga abrir. Torrents, caminhos locais e fontes que exigem integração especial de navegador, credenciais ou cabeçalhos não são suportados nesta versão. O Web também depende de CORS, HTTPS e codecs aceitos pelo navegador. Manifests que precisam de configuração devem ser previamente configurados por seu provedor.
+- Nenhum add-on ou serviço de mídia acompanha o NexusTV. Adicione apenas fontes de confiança e reproduza conteúdos aos quais tenha acesso autorizado.
+
 ## 🛠️ Compilação Local
 
 ### Android TV & Android Mobile
@@ -82,7 +90,7 @@ python3 tools/epg-br/mesclador.py --from-upstream --out dist/epg-br.xml.gz --ufc
 
 ## ⚖️ Aviso Legal e Créditos
 
-O **NexusTV** é estritamente um **reprodutor de mídia (*player-only*)**. Ele não inclui canais, listas de reprodução, assinaturas ou conteúdo protegido por direitos autorais. Cada usuário é responsável pelas fontes Xtream Codes ou M3U que adiciona.
+O **NexusTV** é estritamente um **reprodutor de mídia (*player-only*)**. Ele não inclui canais, listas de reprodução, assinaturas ou conteúdo protegido por direitos autorais. Cada usuário é responsável pelas fontes Xtream Codes, M3U ou add-ons que adiciona.
 
 - Base Android TV, Mobile e Engine Core: [ahXN00/OwnTV](https://github.com/ahXN00/OwnTV), [ahXN00/OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile) e [ahXN00/OwnTV_Core](https://github.com/ahXN00/OwnTV_Core).
 - Scrapers de EPG Brasileiro: [marcoshimselfxd/EPG-Scrapper-BR](https://github.com/marcoshimselfxd/EPG-Scrapper-BR).

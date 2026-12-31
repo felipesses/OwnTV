@@ -12,7 +12,7 @@ const epg={updatedAt:now,sourceLabel:'Fixture',channels:[{id:'demo',displayNames
 const noop=()=>{};
 
 test('mockup-inspired views render actual supplied catalog and no invented channels',async()=>{
- const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null},appType:'custom'});
+ const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
  try {
   const Home=(await server.ssrLoadModule('/src/components/CinematicHome.tsx')).default;
   const Live=(await server.ssrLoadModule('/src/components/LiveTvStage.tsx')).default;
@@ -20,7 +20,7 @@ test('mockup-inspired views render actual supplied catalog and no invented chann
   const {buildEpgIndex}=await server.ssrLoadModule('/src/services/iptv/epgBrasil.ts');
   const callbacks={onAddSource:noop,onGuide:noop,onBrowse:noop,onMovie:noop,onMovieDetails:noop,onSeries:noop,onChannel:noop,onResume:noop,onFavorite:noop};
   const empty=renderToStaticMarkup(createElement(Home,{...callbacks,movies:[],series:[],channels:[],recent:[],favorites:[],query:''}));
-  assert.match(empty,/A sua TV começa aqui/);assert.doesNotMatch(empty,/Além do Horizonte|Horizonte News/);
+  assert.match(empty,/A sua TV começa aqui/);assert.match(empty,/Catálogos de add-ons/);assert.doesNotMatch(empty,/Além do Horizonte|Horizonte News/);
   const home=renderToStaticMarkup(createElement(Home,{...callbacks,movies:[movie],series:[],channels:[channel],recent:[recent],favorites:[],query:''}));
   assert.match(home,/Filme de teste/);assert.match(home,/Continuar assistindo/);assert.match(home,/55 min restantes/);assert.match(home,/Canal de teste/);
   const cats=['Todas',...Array.from({length:50},(_,i)=>`Categoria ${i+1}`)];
