@@ -1,11 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  ArrowRight as ArrowRightIcon,
   CalendarClock,
   Clapperboard,
   Clock,
   Download,
   ExternalLink,
+  Ellipsis,
+  Layers,
+  UserRound,
+  X,
   Film,
   Heart,
   Home,
@@ -73,13 +78,20 @@ import { EpgGuideView } from './components/EpgGuideView';
 import { AddSourceModal } from './components/AddSourceModal';
 import { InstallDevicesModal } from './components/InstallDevicesModal';
 import { SeriesModal } from './components/SeriesModal';
+import CinematicHome from './components/CinematicHome';
+import CategoryFilter from './components/CategoryFilter';
+import LiveTvStage from './components/LiveTvStage';
+import { scopedProfile } from './lib/uiLayout';
+import { useRemoteNavigation } from './lib/remoteNavigation';
 
-type NavTab = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'favorites' | 'sources';
+type NavTab = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'favorites' | 'sources' | 'more';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
+
+function safeSourceLabel(raw: string) { try { return new URL(raw).hostname; } catch { return 'Fonte cadastrada'; } }
 
 const AVATAR_COLORS = ['#F59E0B', '#38BDF8', '#10B981', '#F43F5E', '#A855F7', '#FB923C'];
 
@@ -116,6 +128,11 @@ export function App() {
 
   // Modais e player
   const [playingItem, setPlayingItem] = useState<PlayableItem | null>(null);
+  const [inlinePlayback, setInlinePlayback] = useState(false);
+  const [selectedMovie, setSelectedMovie] = useState<VodMovie | null>(null);
+  useEffect(() => { if (!selectedMovie) return; const close = (event: KeyboardEvent) => { if (event.key === "Escape") setSelectedMovie(null); }; window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close); }, [selectedMovie]);
+  const closePlayer = () => { setPlayingItem(null); setInlinePlayback(false); };
+  useEffect(() => { if (inlinePlayback && tab !== 'live') { setPlayingItem(null); setInlinePlayback(false); } }, [tab, inlinePlayback]);
   const [selectedSeries, setSelectedSeries] = useState<SeriesItem | null>(null);
   const [showAddSource, setShowAddSource] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
@@ -456,10 +473,9 @@ export function App() {
 
   const epgIndex = useMemo(() => (epgDataset ? buildEpgIndex(epgDataset) : null), [epgDataset]);
 
-  const favoriteKeys = useMemo(
-    () => new Set(favorites.filter((f) => f.profileId === activeProfileId || !activeProfileId).map((f) => f.itemKey)),
-    [favorites, activeProfileId]
-  );
+  const profileFavorites = useMemo(() => scopedProfile(favorites, activeProfileId), [favorites, activeProfileId]);
+  const profileHistory = useMemo(() => scopedProfile(history, activeProfileId).sort((a,b) => b.updatedAt-a.updatedAt), [history, activeProfileId]);
+  const favoriteKeys = useMemo(() => new Set(profileFavorites.map(f => f.itemKey)), [profileFavorites]);
 
   const categoriesForTab = useMemo(() => {
     const set = new Set<string>(['Todas']);
@@ -474,14 +490,17 @@ export function App() {
     setVisibleLimit(60);
   }, [tab]);
 
+  const [showFavoriteChannels, setShowFavoriteChannels] = useState(false);
+  useEffect(() => { setShowFavoriteChannels(false); }, [tab]);
   const filteredLive = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return liveChannels.filter((c) => {
+      if (showFavoriteChannels && !favoriteKeys.has(c.key)) return false;
       if (selectedCategory !== 'Todas' && c.category !== selectedCategory) return false;
       if (q && !c.name.toLowerCase().includes(q) && !c.category.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [liveChannels, selectedCategory, searchQuery]);
+  }, [liveChannels, selectedCategory, searchQuery, showFavoriteChannels, favoriteKeys]);
 
   const filteredMovies = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -501,7 +520,8 @@ export function App() {
     });
   }, [series, selectedCategory, searchQuery]);
 
-  const openChannel = (ch: LiveChannel) => {
+  const openChannel = (ch: LiveChannel, inline = false) => {
+    setInlinePlayback(inline);
     setPlayingItem({
       key: ch.key,
       section: 'live',
@@ -515,7 +535,9 @@ export function App() {
   };
 
   const openMovie = (m: VodMovie) => {
-    const prev = history.find((h) => h.itemKey === m.key);
+    const prev = profileHistory.find((h) => h.itemKey === m.key);
+    setSelectedMovie(null);
+    setInlinePlayback(false);
     setPlayingItem({
       key: m.key,
       section: 'movie',
@@ -530,7 +552,8 @@ export function App() {
 
   const openEpisode = (s: SeriesItem, ep: SeriesEpisode) => {
     const key = `${s.key}:s${ep.season}e${ep.episodeNum}`;
-    const prev = history.find((h) => h.itemKey === key);
+    const prev = profileHistory.find((h) => h.itemKey === key);
+    setInlinePlayback(false);
     setSelectedSeries(null);
     setPlayingItem({
       key,
@@ -553,7 +576,7 @@ export function App() {
     return getNowAndNext(epgDataset, epgId);
   }, [playingItem, epgIndex, liveChannels, epgOverrides, epgDataset]);
 
-  const navItems: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const navItems: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string; size?: number }> }> = [
     { id: 'home', label: 'Início', icon: Home },
     { id: 'live', label: 'TV Ao Vivo', icon: Tv },
     { id: 'guide', label: 'Guia EPG', icon: CalendarClock },
@@ -563,131 +586,45 @@ export function App() {
     { id: 'sources', label: 'Fontes', icon: Settings },
   ];
 
+  const openResume = (h: WatchProgress) => {
+    setInlinePlayback(false);
+    const ch = h.section === 'live' ? liveChannels.find(c => c.key === h.itemKey) : undefined;
+    if (ch) { openChannel(ch); return; }
+    setPlayingItem({ key:h.itemKey, section:h.section, title:h.title, posterUrl:h.posterUrl, streamUrl:h.streamUrl, categoryName:'Recente', tvgId:'', startAtSec:h.positionSec });
+  };
+  const openFavorite = (f: FavoriteItem) => {
+    setInlinePlayback(false);
+    const ch = f.section === 'live' ? liveChannels.find(c => c.key === f.itemKey) : undefined;
+    if (ch) { openChannel(ch); return; }
+    setPlayingItem({ key:f.itemKey, section:f.section, title:f.title, posterUrl:f.posterUrl, streamUrl:f.streamUrl, categoryName:f.categoryName, tvgId:f.tvgId, startAtSec:profileHistory.find(h=>h.itemKey===f.itemKey)?.positionSec });
+  };
+  const selectCategory = (cat: string) => { setSelectedCategory(cat); setVisibleLimit(60); };
+  const navigate = (next: NavTab) => { setTab(next); if (next !== 'live' && inlinePlayback) closePlayer(); };
+  const isInline = Boolean(playingItem && inlinePlayback && tab === 'live' && playingItem.section === 'live');
+  useRemoteNavigation(Boolean(showAddSource || showInstallModal || selectedSeries || selectedMovie || (playingItem && !isInline)));
+  const playerView = playingItem ? <VideoPlayer item={playingItem} embedded={isInline} isFavorite={favoriteKeys.has(playingItem.key)} nowProgramme={activePlayerEpg.now} nextProgramme={activePlayerEpg.next} onToggleFavorite={()=>handleToggleFavorite(playingItem)} onClose={closePlayer} onProgress={handleSaveProgress}/> : null;
+  const mobileNav = [
+    {id:'home' as NavTab,label:'Início', icon:Home, active:tab==='home'},
+    {id:'live' as NavTab,label:'Ao vivo',icon:Tv,active:tab==='live'},
+    {id:'guide' as NavTab,label:'Guia',icon:CalendarClock,active:tab==='guide'},
+    {id:'movies' as NavTab,label:'Biblioteca',icon:Clapperboard,active:['movies','series','favorites'].includes(tab)},
+    {id:'more' as NavTab,label:'Mais',icon:Ellipsis,active:['more','sources'].includes(tab)},
+  ];
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
-      {/* Barra lateral (Desktop / Tablet) */}
-      <aside className="stage-glass hidden w-60 shrink-0 flex-col justify-between border-r border-white/10 p-4 md:flex">
-        <div>
-          {/* Wordmark NexusTV */}
-          <div className="mb-6 flex items-center gap-2.5 px-2">
-            <img src="/favicon.svg" alt="NexusTV" className="h-9 w-9 rounded-xl" />
-            <div className="font-display text-xl font-extrabold tracking-tight">
-              <span className="text-[#FFF6EE]">nexus</span>
-              <span className="text-amber-400">tv</span>
-            </div>
-          </div>
-
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setTab(item.id)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                    active
-                      ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-                      : 'text-white/75 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="space-y-2.5 border-t border-white/10 pt-4">
-          <button
-            onClick={() => setShowInstallModal(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
-          >
-            <Smartphone className="h-4 w-4" />
-            Baixar TV &amp; Android
-          </button>
-
-          {authReady &&
-            (user ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-2">
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">
-                    {user.displayName || 'Conta conectada'}
-                  </div>
-                  <div className="truncate text-[11px] text-white/50">{user.email}</div>
-                </div>
-                <button
-                  onClick={() => signOutGoogle()}
-                  title="Sair da conta"
-                  className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => ensureAuthenticated()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
-              >
-                <LogIn className="h-4 w-4" />
-                Entrar com Google
-              </button>
-            ))}
-        </div>
+    <div className="nexus-shell" data-remote-root>
+      <aside className="nexus-rail" aria-label="Menu principal">
+        <button className="rail-brand" onClick={()=>navigate('home')} aria-label="NexusTV, início"><img src="/favicon.svg" alt=""/></button>
+        <nav>{navItems.map(item=>{const Icon=item.icon; const active=tab===item.id;return <button key={item.id} className={`rail-button ${active?'rail-active':''}`} onClick={()=>navigate(item.id)} aria-label={item.label} aria-current={active?'page':undefined} title={item.label}><Icon size={23}/><span className="rail-tooltip">{item.label}</span></button>})}</nav>
+        <div className="rail-footer"><button className="rail-button" onClick={()=>setShowInstallModal(true)} title="Baixar para TV e Android" aria-label="Baixar para TV e Android"><Download size={21}/></button><button className="rail-button" onClick={()=>user?navigate('sources'):ensureAuthenticated()} title={user?'Minha conta':'Entrar com Google'} aria-label={user?'Minha conta':'Entrar com Google'}><UserRound size={21}/></button></div>
       </aside>
 
       {/* Conteúdo principal */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-        {/* Cabeçalho */}
-        <header className="stage-glass sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3 md:px-6">
-          <div className="flex items-center gap-2.5 md:hidden">
-            <img src="/favicon.svg" alt="NexusTV" className="h-8 w-8 rounded-lg" />
-            <span className="font-display text-lg font-extrabold">
-              <span className="text-[#FFF6EE]">nexus</span>
-              <span className="text-amber-400">tv</span>
-            </span>
-          </div>
-
-          <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar canais, filmes ou séries..."
-              className="w-full rounded-xl border border-white/10 bg-[#121622] py-2 pl-9 pr-3 text-sm text-white placeholder:text-white/40 outline-none focus:border-amber-400"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            {deferredInstall && (
-              <button
-                onClick={handleInstallPwa}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-black hover:bg-emerald-400"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Instalar App
-              </button>
-            )}
-            <button
-              onClick={() => setShowInstallModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/85 hover:text-white md:hidden"
-            >
-              <Download className="h-3.5 w-3.5" />
-              APKs
-            </button>
-            <button
-              onClick={() => setShowAddSource(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-black transition hover:bg-amber-400"
-            >
-              <Plus className="h-4 w-4" />
-              Adicionar Fonte
-            </button>
-          </div>
+      <div className="nexus-body">
+        <header className="nexus-header"><button className="nexus-wordmark" onClick={()=>navigate('home')} aria-label="NexusTV, início"><img src="/favicon.svg" alt=""/><span>nexus<b>tv</b></span></button>
+          <label className="nexus-search"><Search size={20}/><input type="search" aria-label="Buscar canais, filmes ou séries" value={searchQuery} onChange={e=>{setSearchQuery(e.target.value);setVisibleLimit(60);if (!['home','live','movies','series'].includes(tab)) navigate('home')}} placeholder={tab==='live'?'Buscar canal...':tab==='movies'?'Buscar filme...':tab==='series'?'Buscar série...':'Buscar canais, filmes ou séries...'}/></label>
+          <div className="header-actions">{deferredInstall&&<button className="header-pill" onClick={handleInstallPwa} aria-label="Instalar app"><Download size={19}/><span>Instalar</span></button>}<button className="header-pill" onClick={()=>navigate('sources')} aria-label="Minhas fontes"><Layers size={20}/><span>Minhas fontes</span></button><button className="header-account" aria-label={user?'Minha conta':'Entrar com Google'} title={user?'Minha conta':'Entrar com Google'} onClick={()=>user?navigate('sources'):ensureAuthenticated()}><UserRound size={24}/></button></div>
         </header>
-
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 md:p-6">
+        <main className="nexus-main">
           {/* Avisos */}
           {authPopupNotice && (
             <div
@@ -728,280 +665,10 @@ export function App() {
             </div>
           )}
 
-          {/* ABA INÍCIO */}
-          {tab === 'home' && (
-            <div className="space-y-6">
-              {/* Banner Principal */}
-              <section className="stage-card relative overflow-hidden rounded-3xl p-6 md:p-8">
-                <div className="relative z-10 max-w-2xl space-y-3">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-300">
-                    🇧🇷 100% em Português Brasileiro · Web, Android e Android TV
-                  </span>
-                  <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#FFF6EE] md:text-4xl">
-                    Sua TV, filmes e guia de programação em qualquer tela.
-                  </h1>
-                  <p className="text-sm leading-relaxed text-white/70">
-                    Conecte seu servidor Xtream Codes ou lista M3U/M3U8, sincronize favoritos entre dispositivos e aproveite o Guia EPG Brasil de 5 dias pronto em um clique.
-                  </p>
-                  <div className="flex flex-wrap gap-3 pt-2">
-                    <button
-                      onClick={() => setShowAddSource(true)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-black hover:bg-amber-400"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Adicionar Lista IPTV
-                    </button>
-                    <button
-                      onClick={() => {
-                        setTab('guide');
-                        if (!epgDataset) refreshBrasilEpg();
-                      }}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
-                    >
-                      <CalendarClock className="h-4 w-4 text-amber-400" />
-                      Abrir Guia EPG Brasil
-                    </button>
-                    <button
-                      onClick={() => setShowInstallModal(true)}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
-                    >
-                      <Download className="h-4 w-4 text-sky-400" />
-                      Instalar na TV / Android
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              {/* Resumo rápido */}
-              <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <button onClick={() => setTab('live')} className="stage-card rounded-2xl p-4 text-left">
-                  <Tv className="h-5 w-5 text-amber-400" />
-                  <div className="mt-2 font-display text-2xl font-bold text-white">{liveChannels.length}</div>
-                  <div className="text-xs text-white/60">Canais Ao Vivo</div>
-                </button>
-                <button onClick={() => setTab('movies')} className="stage-card rounded-2xl p-4 text-left">
-                  <Film className="h-5 w-5 text-sky-400" />
-                  <div className="mt-2 font-display text-2xl font-bold text-white">{movies.length}</div>
-                  <div className="text-xs text-white/60">Filmes</div>
-                </button>
-                <button onClick={() => setTab('series')} className="stage-card rounded-2xl p-4 text-left">
-                  <Clapperboard className="h-5 w-5 text-purple-400" />
-                  <div className="mt-2 font-display text-2xl font-bold text-white">{series.length}</div>
-                  <div className="text-xs text-white/60">Séries</div>
-                </button>
-                <button onClick={() => setTab('guide')} className="stage-card rounded-2xl p-4 text-left">
-                  <CalendarClock className="h-5 w-5 text-emerald-400" />
-                  <div className="mt-2 font-display text-2xl font-bold text-white">
-                    {epgDataset ? epgDataset.channels.length : 'BR'}
-                  </div>
-                  <div className="text-xs text-white/60">
-                    {epgDataset ? 'Canais no Guia EPG' : 'EPG Brasil Pronto'}
-                  </div>
-                </button>
-              </section>
-
-              {/* Continuar assistindo */}
-              {history.length > 0 && (
-                <section className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-amber-400" />
-                    <h2 className="font-display text-base font-bold text-white">Continuar Assistindo</h2>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {history.slice(0, 8).map((h) => (
-                      <button
-                        key={h.id}
-                        onClick={() =>
-                          setPlayingItem({
-                            key: h.itemKey,
-                            section: h.section,
-                            title: h.title,
-                            posterUrl: h.posterUrl,
-                            streamUrl: h.streamUrl,
-                            categoryName: 'Recente',
-                            tvgId: '',
-                            startAtSec: h.positionSec,
-                          })
-                        }
-                        className="stage-card flex items-center gap-3 rounded-2xl p-3 text-left"
-                      >
-                        {h.posterUrl ? (
-                          <img src={h.posterUrl} alt={h.title} className="h-12 w-12 rounded-xl object-cover" />
-                        ) : (
-                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-                            <Play className="h-5 w-5" />
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-white">{h.title}</div>
-                          <div className="text-xs text-white/55">
-                            {h.durationSec > 0
-                              ? `${Math.floor(h.positionSec / 60)} min assistidos`
-                              : 'Assistido recentemente'}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Favoritos rápidos */}
-              {favorites.length > 0 && (
-                <section className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Heart className="h-4 w-4 fill-amber-400 text-amber-400" />
-                    <h2 className="font-display text-base font-bold text-white">Seus Favoritos</h2>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-                    {favorites.slice(0, 12).map((fav) => (
-                      <button
-                        key={fav.id}
-                        onClick={() =>
-                          setPlayingItem({
-                            key: fav.itemKey,
-                            section: fav.section,
-                            title: fav.title,
-                            posterUrl: fav.posterUrl,
-                            streamUrl: fav.streamUrl,
-                            categoryName: fav.categoryName,
-                            tvgId: fav.tvgId,
-                          })
-                        }
-                        className="stage-card flex flex-col items-center gap-2 rounded-2xl p-3 text-center"
-                      >
-                        {fav.posterUrl ? (
-                          <img
-                            src={fav.posterUrl}
-                            alt={fav.title}
-                            className="h-14 w-14 rounded-xl bg-white/5 object-contain p-1"
-                          />
-                        ) : (
-                          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-white/5 text-amber-400">
-                            <Tv className="h-6 w-6" />
-                          </div>
-                        )}
-                        <span className="line-clamp-2 text-xs font-semibold text-white">{fav.title}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-          )}
-
-          {/* FILTRO DE CATEGORIAS (LIVE / MOVIES / SERIES) */}
-          {(tab === 'live' || tab === 'movies' || tab === 'series') && categoriesForTab.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {categoriesForTab.slice(0, 40).map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    setVisibleLimit(60);
-                  }}
-                  className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                    selectedCategory === cat
-                      ? 'bg-amber-500 text-black'
-                      : 'border border-white/10 bg-white/5 text-white/75 hover:text-white'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* ABA TV AO VIVO */}
-          {tab === 'live' && (
-            <div className="space-y-4">
-              {filteredLive.length === 0 ? (
-                <div className="stage-card rounded-2xl p-10 text-center">
-                  <Tv className="mx-auto mb-3 h-10 w-10 text-white/30" />
-                  <h3 className="font-display text-base font-bold text-white">Nenhum canal encontrado</h3>
-                  <p className="mt-1 text-sm text-white/60">
-                    Adicione uma fonte Xtream Codes ou lista M3U para começar a assistir.
-                  </p>
-                  <button
-                    onClick={() => setShowAddSource(true)}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-black"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Adicionar Fonte
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {filteredLive.slice(0, visibleLimit).map((ch) => {
-                      const epgId = epgIndex ? resolveChannelEpgId(ch, epgIndex, epgOverrides) : null;
-                      const { now } = getNowAndNext(epgDataset, epgId);
-                      const isFav = favoriteKeys.has(ch.key);
-                      return (
-                        <div
-                          key={ch.key}
-                          className="stage-card flex items-center justify-between gap-3 rounded-2xl p-3.5"
-                        >
-                          <button
-                            onClick={() => openChannel(ch)}
-                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                          >
-                            {ch.logo ? (
-                              <img
-                                src={ch.logo}
-                                alt={ch.name}
-                                loading="lazy"
-                                className="h-12 w-12 shrink-0 rounded-xl bg-white/5 object-contain p-1"
-                              />
-                            ) : (
-                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/5 text-amber-400">
-                                <Tv className="h-5 w-5" />
-                              </div>
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-bold text-[#FFF6EE]">{ch.name}</div>
-                              <div className="truncate text-xs text-amber-300/90">
-                                {now ? now.title : ch.category}
-                              </div>
-                            </div>
-                          </button>
-                          <button
-                            onClick={() =>
-                              handleToggleFavorite({
-                                key: ch.key,
-                                section: 'live',
-                                title: ch.name,
-                                posterUrl: ch.logo,
-                                streamUrl: ch.streamUrl,
-                                categoryName: ch.category,
-                                tvgId: ch.tvgId,
-                              })
-                            }
-                            className={`rounded-lg p-2 ${
-                              isFav ? 'text-amber-400' : 'text-white/35 hover:text-white'
-                            }`}
-                            title="Favoritar canal"
-                          >
-                            <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {filteredLive.length > visibleLimit && (
-                    <div className="flex justify-center">
-                      <button
-                        onClick={() => setVisibleLimit((v) => v + 60)}
-                        className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-xs font-bold text-white hover:bg-white/10"
-                      >
-                        Carregar mais canais ({filteredLive.length - visibleLimit} restantes)
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {tab === 'home' && <CinematicHome movies={movies} series={series} channels={liveChannels} recent={profileHistory} favorites={profileFavorites} query={searchQuery} onAddSource={()=>setShowAddSource(true)} onGuide={()=>navigate('guide')} onBrowse={navigate} onMovie={openMovie} onMovieDetails={setSelectedMovie} onSeries={setSelectedSeries} onChannel={ch=>{navigate('live');openChannel(ch,true)}} onResume={openResume} onFavorite={openFavorite}/>}
+          {['movies','series','favorites'].includes(tab) && <div className="library-switcher"><button className={tab==='movies'?'selected':''} onClick={()=>navigate('movies')}>Filmes</button><button className={tab==='series'?'selected':''} onClick={()=>navigate('series')}>Séries</button><button className={tab==='favorites'?'selected':''} onClick={()=>navigate('favorites')}>Favoritos</button></div>}
+          {(tab==='movies'||tab==='series') && <CategoryFilter key={tab} categories={categoriesForTab} selected={selectedCategory} onSelect={selectCategory} compact/>}
+          {tab==='live' && <><div className="live-fav-filter"><button className={!showFavoriteChannels?'selected':''} onClick={()=>{setShowFavoriteChannels(false);setSelectedCategory('Todas')}}>Todos os canais</button><button className={showFavoriteChannels?'selected':''} onClick={()=>{setShowFavoriteChannels(true);setSelectedCategory('Todas');setVisibleLimit(60)}}><Heart size={16}/> Favoritos</button></div><LiveTvStage channels={filteredLive} categories={categoriesForTab} selectedCategory={selectedCategory} onSelectCategory={selectCategory} visibleLimit={visibleLimit} onMore={()=>setVisibleLimit(v=>v+60)} favoriteKeys={favoriteKeys} onFavorite={ch=>handleToggleFavorite({key:ch.key,section:'live',title:ch.name,posterUrl:ch.logo,streamUrl:ch.streamUrl,categoryName:ch.category,tvgId:ch.tvgId})} epg={epgDataset} epgIndex={epgIndex} manualOverrides={epgOverrides} playingKey={isInline?playingItem?.key:undefined} playingChannel={isInline?liveChannels.find(c=>c.key===playingItem?.key):undefined} preview={isInline?playerView:undefined} onPreview={ch=>openChannel(ch,true)} onAddSource={()=>setShowAddSource(true)} onGuide={()=>navigate('guide')} hasSources={liveChannels.length>0}/></>}
 
           {/* ABA GUIA EPG BRASIL */}
           {tab === 'guide' && (
@@ -1012,7 +679,7 @@ export function App() {
               epgError={epgError}
               manualOverrides={epgOverrides}
               onRefreshEpg={refreshBrasilEpg}
-              onPlayChannel={openChannel}
+              onPlayChannel={ch=>openChannel(ch)}
               onAssignManualEpg={handleAssignManualEpg}
             />
           )}
@@ -1026,11 +693,11 @@ export function App() {
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                  <div className="library-grid">
                     {filteredMovies.slice(0, visibleLimit).map((m) => (
                       <button
                         key={m.key}
-                        onClick={() => openMovie(m)}
+                        onClick={() => setSelectedMovie(m)}
                         className="stage-card group overflow-hidden rounded-2xl text-left"
                       >
                         <div className="relative aspect-[2/3] w-full bg-white/5">
@@ -1083,7 +750,7 @@ export function App() {
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                  <div className="library-grid">
                     {filteredSeries.slice(0, visibleLimit).map((s) => (
                       <button
                         key={s.key}
@@ -1130,29 +797,19 @@ export function App() {
           {tab === 'favorites' && (
             <div className="space-y-4">
               <h2 className="font-display text-lg font-bold text-white">Meus Favoritos</h2>
-              {favorites.length === 0 ? (
+              {profileFavorites.length === 0 ? (
                 <div className="stage-card rounded-2xl p-10 text-center text-sm text-white/60">
                   Você ainda não favoritou nenhum canal, filme ou série. Toque no ícone de coração para salvar seus preferidos.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {favorites.map((fav) => (
+                  {profileFavorites.map((fav) => (
                     <div
                       key={fav.id}
                       className="stage-card flex items-center justify-between gap-3 rounded-2xl p-3.5"
                     >
                       <button
-                        onClick={() =>
-                          setPlayingItem({
-                            key: fav.itemKey,
-                            section: fav.section,
-                            title: fav.title,
-                            posterUrl: fav.posterUrl,
-                            streamUrl: fav.streamUrl,
-                            categoryName: fav.categoryName,
-                            tvgId: fav.tvgId,
-                          })
-                        }
+                        onClick={() => openFavorite(fav)}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
                         {fav.posterUrl ? (
@@ -1184,6 +841,8 @@ export function App() {
               )}
             </div>
           )}
+
+          {tab === 'more' && <div className="more-page"><h1>Mais</h1><p>Personalize seu NexusTV e gerencie a biblioteca.</p><div className="more-grid"><button onClick={()=>navigate('favorites')}><Heart/><span>Favoritos</span><ArrowRightIcon/></button><button onClick={()=>navigate('sources')}><Layers/><span>Fontes e perfis</span><ArrowRightIcon/></button><button onClick={()=>setShowAddSource(true)}><Plus/><span>Adicionar fonte</span><ArrowRightIcon/></button><button onClick={()=>setShowInstallModal(true)}><Smartphone/><span>Instalar na TV e Android</span><ArrowRightIcon/></button>{authReady&&<button onClick={()=>user?signOutGoogle():ensureAuthenticated()}>{user?<LogOut/>:<LogIn/>}<span>{user?'Sair da conta':'Entrar com Google'}</span><ArrowRightIcon/></button>}</div></div>}
 
           {/* ABA FONTES & PERFIS */}
           {tab === 'sources' && (
@@ -1222,7 +881,7 @@ export function App() {
                               {pl.kind}
                             </span>
                           </div>
-                          <div className="truncate text-xs text-white/50">{pl.serverUrl}</div>
+                          <div className="truncate text-xs text-white/50">{safeSourceLabel(pl.serverUrl)}</div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
@@ -1262,6 +921,7 @@ export function App() {
                   <p className="text-xs text-white/55">
                     Crie perfis separados para manter favoritos e histórico organizados.
                   </p>
+                  {authReady && <div className="account-panel">{user?<><span>Conta: {user.displayName || user.email || 'Conectada'}</span><button className="cinema-secondary" onClick={()=>signOutGoogle()}><LogOut size={16}/> Sair</button></>:<button className="cinema-secondary" onClick={()=>ensureAuthenticated()}><LogIn size={16}/> Entrar com Google</button>}</div>}
                 </div>
 
                 <form onSubmit={handleCreateProfile} className="flex gap-2">
@@ -1329,25 +989,7 @@ export function App() {
         </main>
       </div>
 
-      {/* Navegação inferior (Mobile) */}
-      <nav className="stage-glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 px-1 py-1.5 md:hidden">
-        {navItems.slice(0, 5).map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold ${
-                active ? 'text-amber-400' : 'text-white/60'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <nav className="nexus-mobile-nav" aria-label="Navegação inferior">{mobileNav.map(n=>{const Icon=n.icon;return <button key={n.id} onClick={()=>navigate(n.id)} className={n.active?'mobile-nav-active':''} aria-current={n.active?'page':undefined}><Icon size={23}/><span>{n.label}</span></button>})}</nav>
 
       {/* Modais */}
       {showAddSource && (
@@ -1376,17 +1018,8 @@ export function App() {
         />
       )}
 
-      {playingItem && (
-        <VideoPlayer
-          item={playingItem}
-          isFavorite={favoriteKeys.has(playingItem.key)}
-          nowProgramme={activePlayerEpg.now}
-          nextProgramme={activePlayerEpg.next}
-          onToggleFavorite={() => handleToggleFavorite(playingItem)}
-          onClose={() => setPlayingItem(null)}
-          onProgress={handleSaveProgress}
-        />
-      )}
+      {selectedMovie && <div className="cinema-dialog-backdrop" role="presentation"><section className="movie-dialog" role="dialog" aria-modal="true" aria-label={`Detalhes de ${selectedMovie.name}`}><button className="movie-close" aria-label="Fechar detalhes" onClick={()=>setSelectedMovie(null)}><X size={24}/></button>{selectedMovie.poster&&<img src={selectedMovie.poster} alt="" className="movie-detail-art"/>}<div className="movie-detail-content"><p className="eyebrow">Filme</p><h2>{selectedMovie.name}</h2><p className="hero-meta">{selectedMovie.year} · {selectedMovie.category} {selectedMovie.rating?`· ★ ${selectedMovie.rating}`:''}</p><p>{selectedMovie.plot||'Sinopse não disponível.'}</p><div className="hero-actions"><button className="cinema-primary" autoFocus onClick={()=>openMovie(selectedMovie)}><Play size={18} fill="currentColor"/> Assistir</button><button className="cinema-secondary" onClick={()=>handleToggleFavorite({key:selectedMovie.key,section:'movie',title:selectedMovie.name,posterUrl:selectedMovie.poster,streamUrl:selectedMovie.streamUrl,categoryName:selectedMovie.category,tvgId:''})}><Heart size={18} fill={favoriteKeys.has(selectedMovie.key)?'currentColor':'none'}/> {favoriteKeys.has(selectedMovie.key)?'Favorito':'Favoritar'}</button></div></div></section></div>}
+      {!isInline && playerView}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { nextRecovery, samplePlayback, type WatchdogState } from '../lib/playbac
 
 interface VideoPlayerProps {
   item: PlayableItem;
+  embedded?: boolean;
   isFavorite: boolean;
   nowProgramme?: EpgProgramme;
   nextProgramme?: EpgProgramme;
@@ -138,6 +139,7 @@ function buildPlaybackAttempts(
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   item,
+  embedded = false,
   isFavorite,
   nowProgramme,
   nextProgramme,
@@ -512,7 +514,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-50 flex flex-col bg-[#06070B]/98 backdrop-blur-xl"
+      className={embedded ? "inline-player flex flex-col" : "fixed inset-0 z-50 flex flex-col bg-[#06070B]/98 backdrop-blur-xl"}
     >
       {/* Barra superior */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-black/50 px-4 py-3">
@@ -644,7 +646,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       </div>
 
       {/* Área do vídeo */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-black">
+      <div className={`relative flex items-center justify-center overflow-hidden bg-black ${embedded ? "aspect-video" : "flex-1"}`}>
         <video
           ref={videoRef}
           controls
@@ -689,7 +691,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       </div>
 
       {/* Rodapé com grade EPG Agora / A seguir */}
-      {(nowProgramme || nextProgramme) && (
+      {!embedded && (nowProgramme || nextProgramme) && (
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 bg-[#0D1018] px-5 py-3 text-xs">
           {nowProgramme && (
             <div className="min-w-0 flex-1">
